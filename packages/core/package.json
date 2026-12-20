@@ -1,0 +1,23 @@
+{
+  "name": "@pillar/core",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./db": "./src/db.js",
+    "./auth": "./src/auth.js",
+    "./ui": "./src/ui.jsx",
+    "./charts": "./src/charts.js",
+    "./fmt": "./src/fmt.js",
+    "./login": "./src/LoginPage.jsx",
+    "./styles.css": "./src/styles.css",
+    "./route": "./src/route.js"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
+  },
+  "peerDependencies": {
+    "next": "*",
+    "react": "*"
+  }
+}

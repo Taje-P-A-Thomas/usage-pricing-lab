@@ -1,0 +1,89 @@
+// Server-side session handling: httpOnly cookie + sessions table.
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { randomBytes } from 'node:crypto';
+import { hashPassword, verifyPassword } from './password.js';
+
+const DAYS = 30;
+const cname = (db) => `${db.app}_sid`;
+
+export async function getUser(db) {
+  const sid = (await cookies()).get(cname(db))?.value;
+  if (!sid) return null;
+  return db.one(
+    `SELECT u.id, u.email, u.name, u.is_demo FROM ${db.T.sessions} s JOIN ${db.T.users} u ON u.id = s.user_id
+     WHERE s.id = $1 AND s.expires_at > now()`, [sid]);
+}
+export async function requireUser(db) {
+  const u = await getUser(db);
+  if (!u) redirect('/login');
+  return u;
+}
+async function startSession(db, userId) {
+  const sid = randomBytes(32).toString('hex');
+  if (Math.random() < 0.05) await db.q(`DELETE FROM ${db.T.sessions} WHERE expires_at < now()`);
+  await db.q(`INSERT INTO ${db.T.sessions} (id, user_id, expires_at) VALUES ($1, $2, now() + interval '${DAYS} days')`, [sid, userId]);
+  (await cookies()).set(cname(db), sid, {
+    httpOnly: true, sameSite: 'lax', path: '/', maxAge: DAYS * 86400,
+    secure: process.env.NODE_ENV === 'production',
+  });
+}
+const clean = (s, n = 200) => String(s || '').trim().slice(0, n);
+
+export function makeAuthActions(db) {
+  return {
+    async login(_prev, fd) {
+      const email = clean(fd.get('email')).toLowerCase();
+      const pw = String(fd.get('password') || '');
+      const u = await db.one(`SELECT id, pass_hash FROM ${db.T.users} WHERE email = $1 AND NOT is_demo`, [email]);
+      if (!u || !(await verifyPassword(pw, u.pass_hash))) return { error: 'That email and password do not match an account.' };
+      await startSession(db, u.id);
+      redirect('/');
+    },
+    async signup(_prev, fd) {
+      const email = clean(fd.get('email')).toLowerCase();
+      const name = clean(fd.get('name'), 80) || email.split('@')[0];
+      const pw = String(fd.get('password') || '');
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: 'Enter a valid email address.' };
+      if (pw.length < 8) return { error: 'Use a password of at least 8 characters.' };
+      if (await db.one(`SELECT 1 FROM ${db.T.users} WHERE email = $1`, [email])) return { error: 'An account with that email already exists. Sign in instead.' };
+      const hash = await hashPassword(pw);
+      const id = await db.tx(async (c) => {
+        const r = await c.query(`INSERT INTO ${db.T.users} (email, name, pass_hash) VALUES ($1, $2, $3) RETURNING id`, [email, name, hash]);
+        if (fd.get('sample') === 'on') await db.seedUser(c, r.rows[0].id, { demo: false });
+        return r.rows[0].id;
+      });
+      await startSession(db, id);
+      redirect('/');
+    },
+    async demo() {
+      await startSession(db, await db.ensureDemo());
+      redirect('/');
+    },
+    async logout() {
+      const jar = await cookies();
+      const sid = jar.get(cname(db))?.value;
+      if (sid) await db.q(`DELETE FROM ${db.T.sessions} WHERE id = $1`, [sid]);
+      jar.delete(cname(db));
+      redirect('/login');
+    },
+    async resetDemo() {
+      const u = await getUser(db);
+      if (!u?.is_demo) return;
+      await db.tx(async (c) => {
+        await c.query(`DELETE FROM ${db.T.users} WHERE id = $1`, [u.id]);
+        const r = await c.query(`INSERT INTO ${db.T.users} (id, email, name, pass_hash, is_demo) VALUES ($1, $2, 'Demo visitor', $3, TRUE) RETURNING id`, [u.id, u.email, await hashPassword(crypto.randomUUID())]);
+        await db.seedUser(c, r.rows[0].id, { demo: true });
+      });
+      await startSession(db, u.id);
+      redirect('/');
+    },
+  };
+}
+
+// For route handlers: returns the user or a 401 JSON response.
+export async function apiUser(db) {
+  const u = await getUser(db);
+  if (!u) return [null, Response.json({ error: 'Sign in first.' }, { status: 401 })];
+  return [u, null];
+}

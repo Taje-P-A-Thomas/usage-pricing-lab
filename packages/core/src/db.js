@@ -1,0 +1,103 @@
+// Shared Postgres access. Each app calls createDb() once in lib/db.js.
+// Uses DATABASE_URL (on Vercel with Neon, use Neon's pooled connection string). POSTGRES_URL also works,
+// since some Vercel database integrations set that name instead.
+import pg from 'pg';
+
+const coreSchema = (p) => `
+CREATE TABLE IF NOT EXISTS ${p}users (
+  id          SERIAL PRIMARY KEY,
+  email       TEXT UNIQUE NOT NULL,
+  name        TEXT NOT NULL,
+  pass_hash   TEXT NOT NULL,
+  is_demo     BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS ${p}sessions (
+  id          TEXT PRIMARY KEY,
+  user_id     INT NOT NULL REFERENCES ${p}users(id) ON DELETE CASCADE,
+  expires_at  TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ${p}sessions_user_idx ON ${p}sessions(user_id);
+`;
+
+export function createDb({ app, prefix, schema, seedUser }) {
+  // Every table is prefixed, so all apps can share one database if needed.
+  const T = { users: `${prefix}users`, sessions: `${prefix}sessions` };
+  const g = globalThis;
+  const key = `__pillar_${app}`;
+  if (g[key]) return g[key];
+  const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
+  const local = url && /@(localhost|127\.0\.0\.1)[:/]/.test(url);
+  const pool = url ? new pg.Pool({
+    connectionString: url, ssl: local ? false : { rejectUnauthorized: false },
+    // Serverless: each function instance keeps only a few connections and lets idle ones go, and the first
+    // query after Neon has scaled to zero can take a few seconds while the database wakes.
+    max: 3, idleTimeoutMillis: 10_000, connectionTimeoutMillis: 20_000,
+  }) : null;
+  let readyP = null;
+
+  // Creates and seeds the shared demo account if it is missing. Runs at start-up and again
+  // if someone deleted the demo account while the server was running.
+  async function ensureDemoIn(c) {
+    const { rows } = await c.query(`SELECT id FROM ${T.users} WHERE is_demo LIMIT 1`);
+    if (rows.length) return rows[0].id;
+    const { hashPassword } = await import('./password.js');
+    const u = await c.query(
+      `INSERT INTO ${T.users} (email, name, pass_hash, is_demo) VALUES ($1, 'Demo visitor', $2, TRUE) RETURNING id`,
+      [`demo@${app}.demo`, await hashPassword(crypto.randomUUID())]
+    );
+    await seedUser(c, u.rows[0].id, { demo: true });
+    return u.rows[0].id;
+  }
+  async function ensureDemo() {
+    await ready();
+    const r = await one(`SELECT id FROM ${T.users} WHERE is_demo LIMIT 1`);
+    if (r) return r.id;
+    return tx(async (c) => { await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [app]); return ensureDemoIn(c); });
+  }
+  async function init() {
+    if (!pool) throw new Error('No database configured. Set DATABASE_URL to your Postgres (Neon) connection string.');
+    const c = await pool.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [app]);
+      await c.query(coreSchema(prefix));
+      await c.query(schema);
+      await ensureDemoIn(c);
+      await c.query('COMMIT');
+    } catch (e) {
+      try { await c.query('ROLLBACK'); } catch {}
+      readyP = null;
+      throw e;
+    } finally {
+      c.release();
+    }
+  }
+  const ready = () => (readyP ||= init());
+
+  async function q(text, params = []) {
+    await ready();
+    return (await pool.query(text, params)).rows;
+  }
+  async function one(text, params = []) {
+    return (await q(text, params))[0] || null;
+  }
+  async function tx(fn) {
+    await ready();
+    const c = await pool.connect();
+    try {
+      await c.query('BEGIN');
+      const r = await fn(c);
+      await c.query('COMMIT');
+      return r;
+    } catch (e) {
+      await c.query('ROLLBACK');
+      throw e;
+    } finally {
+      c.release();
+    }
+  }
+  const db = { app, T, q, one, tx, ready, seedUser, ensureDemo };
+  g[key] = db;
+  return db;
+}
