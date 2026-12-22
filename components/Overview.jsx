@@ -35,8 +35,12 @@ export default function Overview({ data }) {
     </div>
     <div className="grid g2">
       <Card title="MRR by month"><Chart kind="bar" labels={s.map((r) => monthLabel(r.m))} stacks={[{ name: 'Base fees', color: '#0f766e', data: s.map((r) => r.base) }, { name: 'Usage', color: '#5eead4', data: s.map((r) => r.overage) }]} yFmt={(v) => F.k(v, 'USD')} /></Card>
-      <Card title="Gross margin and customers"><Chart kind="line" labels={s.map((r) => monthLabel(r.m))} series={[{ name: 'Gross margin %', color: '#0f766e', data: s.map((r) => (r.total ? ((r.total - r.cost) / r.total) * 100 : 0)) }]} yMin={0} yMax={100} yFmt={(v) => `${v.toFixed(0)}%`} />
-        <div className="note">Revenue by plan last month: {plans.map((p, i) => `${p.name} ${usd(byPlan[i])}`).join(' · ')}</div></Card>
+      <div className="stack">
+        <Card title="Gross margin by month"><Chart kind="line" h={200} labels={s.map((r) => monthLabel(r.m))} series={[{ name: 'Gross margin %', color: '#0f766e', area: true, data: s.map((r) => (r.total ? ((r.total - r.cost) / r.total) * 100 : 0)) }]} yMin={0} yMax={100} yFmt={(v) => `${v.toFixed(0)}%`} legend={false} /></Card>
+        <Card title="Revenue by plan" sub={`${monthLabel(last.m)}, ${usd(byPlan.reduce((a, b) => a + b, 0))} in total`}>
+          <Chart kind="donut" size={170} labels={plans.map((p) => p.name)} values={byPlan} colors={plans.map((_, i) => ['#0f766e', '#14b8a6', '#5eead4', '#134e4a', '#99f6e4', '#0d9488', '#2dd4bf'][i % 7])} fmt={(v) => usd(v)} center={usd(byPlan.reduce((a, b) => a + b, 0))} centerSub="MRR" />
+        </Card>
+      </div>
     </div>
     <Card title={`Customers in ${monthLabel(last.m)}`} sub="Sorted by bill. A note appears where another tier would be cheaper for the customer: a risk of downgrade, or a chance to upgrade." style={{ marginTop: 16 }}>
       <div className="tbl-wrap"><table><thead><tr><th>Customer</th><th>Plan</th><th>Units</th><th>Base</th><th>Usage</th><th>Bill</th><th>Margin</th><th></th></tr></thead>

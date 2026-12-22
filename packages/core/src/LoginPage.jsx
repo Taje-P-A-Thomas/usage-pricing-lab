@@ -9,6 +9,7 @@ export default function LoginPage({ app, actions, initialMode = 'login', feature
     <div className="auth">
       <div className="auth-side">
         <div className="shell-brand" style={{ color: '#fff' }}><span className="app-mark">{app.icon}</span><span>{app.name}<small>{app.tagline}</small></span></div>
+        <span className="auth-badge"><i />Live concept app · fictional sample data</span>
         <h1>{app.headline}</h1>
         <p className="lede">{app.lede}</p>
         <ul className="auth-feats">{features.map((f) => <li key={f}>{f}</li>)}</ul>
@@ -37,7 +38,7 @@ export default function LoginPage({ app, actions, initialMode = 'login', feature
             </form>
           )}
           <div className="or"><span>or</span></div>
-          <form action={actions.demo}><button className="btn" style={{ width: '100%' }}>Explore the demo account</button></form>
+          <form action={actions.demo}><button className="btn demo-btn" style={{ width: '100%', padding: '12px 15px' }}>Explore the demo account →</button></form>
           <p className="note" style={{ textAlign: 'center', marginTop: 12 }}>The demo is shared and filled with fictional sample data.</p>
         </div>
       </div>

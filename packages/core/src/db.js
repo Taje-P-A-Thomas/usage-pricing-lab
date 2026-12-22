@@ -49,11 +49,24 @@ export function createDb({ app, prefix, schema, seedUser }) {
     await seedUser(c, u.rows[0].id, { demo: true });
     return u.rows[0].id;
   }
+  // The demo's sample data is dated relative to the day it was made, so rebuild it once it is a day old.
+  // That keeps "today", "this month" and "overdue" meaningful for every visitor.
+  const DEMO_MAX_AGE_H = 24;
   async function ensureDemo() {
     await ready();
-    const r = await one(`SELECT id FROM ${T.users} WHERE is_demo LIMIT 1`);
-    if (r) return r.id;
-    return tx(async (c) => { await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [app]); return ensureDemoIn(c); });
+    const r = await one(`SELECT id, created_at < now() - make_interval(hours => $1) AS stale FROM ${T.users} WHERE is_demo LIMIT 1`, [DEMO_MAX_AGE_H]);
+    if (r && !r.stale) return r.id;
+    return tx(async (c) => {
+      await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [app]);
+      const cur = (await c.query(`SELECT id, email, created_at < now() - make_interval(hours => $1) AS stale FROM ${T.users} WHERE is_demo LIMIT 1`, [DEMO_MAX_AGE_H])).rows[0];
+      if (!cur) return ensureDemoIn(c);
+      if (!cur.stale) return cur.id;
+      const { hashPassword } = await import('./password.js');
+      await c.query(`DELETE FROM ${T.users} WHERE id = $1`, [cur.id]);
+      await c.query(`INSERT INTO ${T.users} (id, email, name, pass_hash, is_demo) VALUES ($1, $2, 'Demo visitor', $3, TRUE)`, [cur.id, cur.email, await hashPassword(crypto.randomUUID())]);
+      await seedUser(c, cur.id, { demo: true });
+      return cur.id;
+    });
   }
   async function init() {
     if (!pool) throw new Error('No database configured. Set DATABASE_URL to your Postgres (Neon) connection string.');

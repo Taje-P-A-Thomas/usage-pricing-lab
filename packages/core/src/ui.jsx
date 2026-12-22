@@ -15,7 +15,7 @@ export function AppShell({ app, user, nav = [], logout, resetDemo, children }) {
           <button className="shell-burger" aria-label="Menu" onClick={() => setOpen(!open)}>☰</button>
           <nav className={'shell-nav' + (open ? ' open' : '')}>
             {nav.map((n) => {
-              const on = n.href === '/' ? path === '/' : path.startsWith(n.href);
+              const on = n.href === '/' ? (path === '/' || (n.match || []).some((m) => path.startsWith(m))) : path.startsWith(n.href);
               return <Link key={n.href} href={n.href} className={on ? 'on' : ''} onClick={() => setOpen(false)}>{n.label}</Link>;
             })}
             {user && (
@@ -51,8 +51,26 @@ export const Card = ({ title, sub, right, children, className = '', style }) => 
     {children}
   </section>
 );
+// Counts a KPI's number up from zero the first time it appears. The server renders the final value.
+function CountUp({ value }) {
+  const [shown, setShown] = useState(value);
+  const done = useRef(false);
+  useEffect(() => {
+    if (done.current || typeof value !== 'string' && typeof value !== 'number') { setShown(value); return; }
+    done.current = true;
+    const m = String(value).match(/^([^\d-]*)(-?[\d,]*\.?\d+)(.*)$/);
+    if (!m || /\d/.test(m[3]) || (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)) { setShown(value); return; }
+    const [, pre, num, post] = m; const target = parseFloat(num.replace(/,/g, '')); const dp = (num.split('.')[1] || '').length; const commas = num.includes(',');
+    const t0 = performance.now(), dur = 900; let raf;
+    const tick = (t) => { const k = Math.max(0, Math.min(1, (t - t0) / dur)), e = 1 - Math.pow(1 - k, 3); const v = target * e;
+      let s = v.toFixed(dp); if (commas) s = Number(s).toLocaleString('en-US', { minimumFractionDigits: dp, maximumFractionDigits: dp });
+      setShown(k < 1 ? pre + s + post : value); if (k < 1) raf = requestAnimationFrame(tick); };
+    raf = requestAnimationFrame(tick); return () => cancelAnimationFrame(raf);
+  }, [value]);
+  return shown;
+}
 export const Kpi = ({ label, value, note, tone = '' }) => (
-  <div className={'kpi ' + tone}><div className="l">{label}</div><div className="v">{value}</div>{note != null && <div className="n">{note}</div>}</div>
+  <div className={'kpi ' + tone}><div className="l">{label}</div><div className="v">{typeof value === 'string' || typeof value === 'number' ? <CountUp value={value} /> : value}</div>{note != null && <div className="n">{note}</div>}</div>
 );
 export function Tabs({ tabs, value, onChange }) {
   return <div className="tabs" role="tablist">{tabs.map(([v, l]) => <button key={v} role="tab" aria-selected={value === v} className={'tab' + (value === v ? ' on' : '')} onClick={() => onChange(v)}>{l}</button>)}</div>;
@@ -60,9 +78,18 @@ export function Tabs({ tabs, value, onChange }) {
 export function Seg({ options, value, onChange }) {
   return <div className="seg">{options.map(([v, l]) => <button type="button" key={v} className={value === v ? 'on' : ''} onClick={() => onChange(v)}>{l}</button>)}</div>;
 }
+// Charts draw at the container's real width, so text stays the same size on wide and narrow cards.
 export function Chart({ kind, ...o }) {
-  const html = C[kind](o);
-  return <div className="chart" dangerouslySetInnerHTML={{ __html: html }} />;
+  const ref = useRef(null);
+  const [w, setW] = useState(null);
+  useEffect(() => {
+    const el = ref.current; if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(([e]) => { const cw = Math.round(e.contentRect.width); if (cw > 0) setW((p) => (p && Math.abs(p - cw) < 4 ? p : cw)); });
+    ro.observe(el); return () => ro.disconnect();
+  }, []);
+  const opts = kind !== 'donut' && !o.w && w ? { ...o, w: Math.max(300, w) } : o;
+  const html = C[kind](opts);
+  return <div ref={ref} className="chart" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 export function Range({ label, value, onChange, min, max, step = 1, fmt = (v) => v }) {
   return (<>
