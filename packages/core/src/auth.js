@@ -10,9 +10,14 @@ const cname = (db) => `${db.app}_sid`;
 export async function getUser(db) {
   const sid = (await cookies()).get(cname(db))?.value;
   if (!sid) return null;
-  return db.one(
-    `SELECT u.id, u.email, u.name, u.is_demo FROM ${db.T.sessions} s JOIN ${db.T.users} u ON u.id = s.user_id
+  const u = await db.one(
+    `SELECT u.id, u.email, u.name, u.is_demo, (u.is_demo AND u.created_at < now() - interval '24 hours') AS demo_stale
+     FROM ${db.T.sessions} s JOIN ${db.T.users} u ON u.id = s.user_id
      WHERE s.id = $1 AND s.expires_at > now()`, [sid]);
+  // A returning demo visitor gets the daily rebuild too, so "today" and "overdue" stay meaningful.
+  if (u?.demo_stale) await db.ensureDemo();
+  if (u) delete u.demo_stale;
+  return u;
 }
 export async function requireUser(db) {
   const u = await getUser(db);

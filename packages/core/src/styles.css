@@ -206,3 +206,9 @@ table.t tbody tr{transition:background .15s}table.t tbody tr:hover td{background
 :where(.tbl-wrap) :where(th){background:linear-gradient(180deg,#f8f9fc,#f1f3f8);text-align:left;font-weight:600;color:var(--ink-2);padding:9px 12px;white-space:nowrap;position:sticky;top:0;z-index:1;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
 :where(.tbl-wrap) :where(td){padding:8px 12px;border-top:1px solid var(--line)}
 :where(.tbl-wrap) :where(tbody tr):hover td{background:color-mix(in srgb,var(--brand) 5%,#fff)}
+/* Number tiles in one row share a height; tiles nested in a card are compact so labels fit narrow side panels. */
+.grid>.kpi{align-self:stretch}
+.card .kpi{padding:12px 14px 12px 16px;box-shadow:none;border:1px solid var(--line)}
+.card .kpi .l{font-size:10.5px;letter-spacing:.03em}
+.card .kpi .v{font-size:22px}
+.grid>*{min-width:0}

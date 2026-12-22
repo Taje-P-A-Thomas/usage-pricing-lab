@@ -62,8 +62,11 @@ export function createDb({ app, prefix, schema, seedUser }) {
       if (!cur) return ensureDemoIn(c);
       if (!cur.stale) return cur.id;
       const { hashPassword } = await import('./password.js');
+      // Keep visitors' demo sessions so anyone already inside simply sees the fresh data.
+      const keep = (await c.query(`SELECT id, expires_at FROM ${T.sessions} WHERE user_id = $1`, [cur.id])).rows;
       await c.query(`DELETE FROM ${T.users} WHERE id = $1`, [cur.id]);
       await c.query(`INSERT INTO ${T.users} (id, email, name, pass_hash, is_demo) VALUES ($1, $2, 'Demo visitor', $3, TRUE)`, [cur.id, cur.email, await hashPassword(crypto.randomUUID())]);
+      for (const k of keep) await c.query(`INSERT INTO ${T.sessions} (id, user_id, expires_at) VALUES ($1, $2, $3)`, [k.id, cur.id, k.expires_at]);
       await seedUser(c, cur.id, { demo: true });
       return cur.id;
     });
