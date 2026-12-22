@@ -11,7 +11,10 @@
     "./fmt": "./src/fmt.js",
     "./login": "./src/LoginPage.jsx",
     "./styles.css": "./src/styles.css",
-    "./route": "./src/route.js"
+    "./route": "./src/route.js",
+    "./meta": "./src/meta.js",
+    "./og": "./src/og.jsx",
+    "./states": "./src/states.jsx"
   },
   "dependencies": {
     "pg": "^8.23.1"
