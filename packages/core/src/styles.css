@@ -212,3 +212,4 @@ table.t tbody tr{transition:background .15s}table.t tbody tr:hover td{background
 .card .kpi .l{font-size:10.5px;letter-spacing:.03em}
 .card .kpi .v{font-size:22px}
 .grid>*{min-width:0}
+.btns{align-items:center}
