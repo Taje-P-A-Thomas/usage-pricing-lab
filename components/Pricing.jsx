@@ -63,7 +63,7 @@ export default function Pricing({ data }) {
           <Chart kind="line" labels={xs.map((x) => F.k(x))} series={mp.map((p, i) => ({ name: p.name, color: PAL[i % PAL.length], data: xs.map((x) => bill(p, x).total) }))} yFmt={(v) => F.k(v, 'USD')} />
         </Card>
         <Card title="Where customers should switch">
-          {switches.length ? <ul className="switches">{switches.map(({ a, b, u }) => <li key={a.id}>{u == null ? <><b>{b.name}</b> is never cheaper than <b>{a.name}</b>. Consider lowering its price per unit or base fee.</> : u === 0 ? <><b>{b.name}</b> is always cheaper than <b>{a.name}</b>, so nobody should pick {a.name}.</> : <>Above <b>{units(u)} units</b> a month, <b>{b.name}</b> is cheaper than <b>{a.name}</b> ({usd(bill(a, u).total)} on {a.name}).</>}</li>)}</ul> : <p className="note">Add a second plan to see switch points.</p>}
+          {switches.length ? <ul className="switches">{switches.map(({ a, b, u }) => <li key={a.id}>{u == null ? <><b>{b.name}</b> is never cheaper than <b>{a.name}</b>. Consider lowering its price per unit or base fee.</> : u === 0 ? <><b>{b.name}</b> is always cheaper than <b>{a.name}</b>, so nobody should pick {a.name}.</> : <>From <b>{units(u)} units</b> a month, <b>{b.name}</b> is cheaper than <b>{a.name}</b> ({usd(bill(a, u).total)} on {a.name}).</>}</li>)}</ul> : <p className="note">Add a second plan to see switch points.</p>}
           <p className="note">A clean ladder has each switch point above the previous plan's included units, so customers upgrade as they grow instead of paying overage forever.</p>
         </Card>
       </div>
