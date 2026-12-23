@@ -2,7 +2,7 @@
 import { useMemo } from 'react';
 import Link from 'next/link';
 import { PageHead, Card, Kpi, Chart, Empty } from '@pillar/core/ui';
-import { F } from '@pillar/core/fmt';
+import { F, signed } from '@pillar/core/fmt';
 import { actuals, bill, cheapest } from '@/lib/pricing';
 import { usd, units, pct, monthLabel, livePlans } from './util';
 
@@ -24,7 +24,7 @@ export default function Overview({ data }) {
   return (<>
     <PageHead title="Overview" sub={`Actual results under the live price list (${live?.name || 'none'}), from logged usage. Latest month: ${monthLabel(last.m)}.`} />
     <div className="grid g4" style={{ marginBottom: 16 }}>
-      <Kpi label="MRR" value={usd(last.total)} note={growth == null ? '' : `${growth >= 0 ? '+' : ''}${(growth * 100).toFixed(1)}% vs last month`} tone={growth == null ? '' : growth >= 0 ? 'ok' : 'bad'} />
+      <Kpi label="MRR" value={usd(last.total)} note={growth == null ? '' : `${signed(growth * 100, 1)}% vs last month`} tone={growth == null ? '' : growth >= 0 ? 'ok' : 'bad'} />
       <Kpi label="From usage (overage)" value={pct(last.overage / last.total)} note={`${usd(last.base)} base fees, ${usd(last.overage)} usage`} />
       <Kpi label="Gross margin" value={pct((last.total - last.cost) / last.total, 1)} note={`${usd(last.cost)} to serve`} tone={(last.total - last.cost) / last.total >= 0.7 ? 'ok' : 'warn'} />
       <Kpi label={`Net revenue retention (${A.nrrSpan} mo)`} value={pct(A.nrr)} note={`Gross retention ${pct(A.grr)}`} tone={A.nrr >= 1 ? 'ok' : A.nrr >= 0.9 ? 'warn' : 'bad'} />

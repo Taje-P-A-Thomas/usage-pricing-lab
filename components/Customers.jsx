@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { PageHead, Card, Chart, Modal, Empty } from '@pillar/core/ui';
-import { api, F, toCSV, download } from '@pillar/core/fmt';
+import { api, F, toCSV, download, signed } from '@pillar/core/fmt';
 import { bill, cheapest } from '@/lib/pricing';
 import { usd, units, pct, monthLabel, livePlans } from './util';
 
@@ -46,7 +46,7 @@ export default function Customers({ data }) {
         <select value={status} onChange={(e) => setStatus(e.target.value)}><option value="active">Active</option><option value="churned">Churned</option><option value="all">All</option></select><span className="note" style={{ alignSelf: 'center' }}>{rows.length} shown</span></div>
       {rows.length ? <div className="tbl-wrap"><table><thead><tr><th>Customer</th><th>Plan</th><th>Latest month</th><th>Units</th><th>Change</th><th>Bill</th><th>Margin</th><th></th></tr></thead>
         <tbody>{rows.map(({ c, last, p, b, trend }) => <tr key={c.id} className="clickable" onClick={() => { setErr(''); setOpen(c.id); }}><td><b>{c.name}</b><div className="note">{c.segment}{c.churned_on ? ` · churned ${monthLabel(c.churned_on)}` : ''}</div></td><td>{p?.name || <span className="tag warn">No plan</span>}</td>
-          <td>{last ? monthLabel(last.month) : '—'}</td><td>{units(last?.units)}</td><td className={trend == null ? '' : trend >= 0 ? 'good' : 'badc'}>{trend == null ? '' : `${trend >= 0 ? '+' : ''}${(trend * 100).toFixed(0)}%`}</td><td>{b ? <b>{usd(b.total)}</b> : '—'}</td><td>{b ? pct(b.pct) : ''}</td>
+          <td>{last ? monthLabel(last.month) : '—'}</td><td>{units(last?.units)}</td><td className={trend == null ? '' : Math.round(trend * 100) >= 0 ? 'good' : 'badc'}>{trend == null ? '' : `${signed(trend * 100, 0)}%`}</td><td>{b ? <b>{usd(b.total)}</b> : '—'}</td><td>{b ? pct(b.pct) : ''}</td>
           <td onClick={(e) => e.stopPropagation()}><button className="btn sm ghost" onClick={() => { setErr(''); setEdit({ ...c, plan_id: c.plan_id ?? '', churned_on: c.churned_on || '' }); }}>Edit</button></td></tr>)}</tbody></table></div> : <Empty title="No customers match" />}
     </Card>
     <Modal open={!!edit} onClose={() => setEdit(null)} title={edit?.id ? `Edit ${edit.name}` : 'Add customer'}>
