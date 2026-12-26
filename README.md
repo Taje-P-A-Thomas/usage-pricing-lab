@@ -1,5 +1,7 @@
 # Usage Pricing Lab
 
+![CI](https://github.com/Taje-P-A-Thomas/usage-pricing-lab/actions/workflows/ci.yml/badge.svg)
+
 Price a base-plus-usage SaaS product and see what it really earns: MRR, margin, net revenue retention, LTV and CAC payback.
 
 **Live demo:** https://taje-saas-unit-economics.vercel.app  
@@ -50,6 +52,12 @@ Each tier combines a monthly base fee, included units and overage pricing, and t
 ## Outcome
 
 A concept with fictional customers and figures. It shows how I'd set and check SaaS pricing before launch.
+
+## Checks
+
+`npm run lint`, `npm run format:check` and `npm test` (unit tests of the calculations) run anywhere.
+`npm run build && npm run test:smoke` starts the app against a Postgres `DATABASE_URL` and opens every page.
+GitHub Actions runs all of these on every push.
 
 ## Run it on your own computer
 
