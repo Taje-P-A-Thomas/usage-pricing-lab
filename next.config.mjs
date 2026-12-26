@@ -6,7 +6,7 @@ const security = [
   { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=()' },
   { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
 ];
-export default {
+const nextConfig = {
   transpilePackages: ['@pillar/core'],
   serverExternalPackages: ['pg'],
   poweredByHeader: false,
@@ -14,3 +14,4 @@ export default {
     return [{ source: '/:path*', headers: security }];
   },
 };
+export default nextConfig;
