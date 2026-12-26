@@ -132,7 +132,7 @@ h1{font-weight:800;letter-spacing:-.03em}h2{font-weight:700}
 .modal.card,.modal.card:hover,.auth-card,.auth-card:hover{transform:none}
 .card h2{font-size:17px;letter-spacing:-.015em}
 .grid>*:nth-child(2){animation-delay:.05s}.grid>*:nth-child(3){animation-delay:.1s}.grid>*:nth-child(4){animation-delay:.15s}.grid>*:nth-child(5){animation-delay:.2s}.grid>*:nth-child(6){animation-delay:.25s}
-@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes rise{from{transform:translateY(8px)}to{transform:none}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 /* KPI tiles */
 .kpi{position:relative;overflow:hidden;border-radius:var(--r);padding:16px 18px 16px 20px;background:linear-gradient(160deg,#fff,color-mix(in srgb,var(--brand) 4%,#fff));box-shadow:var(--shadow);transition:transform .3s var(--ease),box-shadow .3s var(--ease);animation:rise .5s var(--ease) both}
@@ -213,7 +213,7 @@ table.t tbody tr{transition:background .15s}table.t tbody tr:hover td{background
 .grid>*{min-width:0}
 .btns{align-items:center}
 /* v3: accessibility and ease of use */
-:root{--ink-3:#5e677b}
+:root{--ink-3:#5e677b;--ok:#15803d;--warn:#b45309;--bad:#c81e1e}
 .skip{position:absolute;left:12px;top:-60px;z-index:100;background:#0b1020;color:#fff;padding:10px 14px;border-radius:10px;font-weight:600;text-decoration:none;transition:top .15s}
 .skip:focus{top:12px}
 :where(a,button,[role=tab],summary,input[type=checkbox],input[type=radio],input[type=range]):focus-visible{outline:3px solid color-mix(in srgb,var(--brand) 70%,#fff);outline-offset:2px;border-radius:8px}
@@ -223,9 +223,9 @@ main:focus{outline:none}
 .phead .btn.ghost:hover,.phead .btn:not(.p):hover{background:#fff}
 .err{color:var(--bad);font-weight:600}
 @media(max-width:620px){.btn{min-height:40px}.btn.sm{min-height:36px;padding:7px 12px}.shell-nav a{padding:12px 10px}.seg button{min-height:38px}}
-@media(pointer:coarse){input,select,textarea{font-size:16px}}
+@media(pointer:coarse){input,select,textarea{font-size:16px}.btn,.btn.sm,.seg button,.tabs button,.shell-burger,select,input:not([type=checkbox]):not([type=radio]):not([type=range]){min-height:44px}.btn.sm{min-width:44px}input[type=range]{min-height:32px}}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-.skel{display:flex;flex-direction:column;gap:16px}
+.skel{display:flex;flex-direction:column;gap:16px;animation:skel-in .2s ease .3s both}@keyframes skel-in{from{opacity:0}}/* shown only if loading takes longer than .3s, so fast pages never flash a placeholder */
 .skel-b{border-radius:var(--r);background:linear-gradient(90deg,#eceef4 25%,#f6f7fb 50%,#eceef4 75%);background-size:200% 100%;animation:shimmer 1.2s linear infinite}
 .skel-head{height:104px}.skel-kpi{height:108px}.skel-card{height:300px}
 @keyframes shimmer{to{background-position:-200% 0}}

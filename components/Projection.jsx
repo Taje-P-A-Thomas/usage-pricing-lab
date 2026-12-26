@@ -2,8 +2,8 @@
 import { useMemo, useState } from 'react';
 import { PageHead, Card, Kpi, Chart, Num, Tabs, useAutosave, SaveState } from '@pillar/core/ui';
 import { api, F, toCSV, download } from '@pillar/core/fmt';
-import { project, ASSUMPTION_META, DEFAULT_ASSUMPTIONS } from '@/lib/pricing';
-import { usd, pct } from './util';
+import { project, currentBook, ASSUMPTION_META, DEFAULT_ASSUMPTIONS } from '@/lib/pricing';
+import { usd, pct, monthLabel, livePlans } from './util';
 import Link from 'next/link';
 
 export default function Projection({ data }) {
@@ -12,13 +12,19 @@ export default function Projection({ data }) {
   const model = models.find((m) => m.id === mid); const plans = data.plans.filter((p) => p.model_id === mid);
   const [a, setA] = useState({ ...DEFAULT_ASSUMPTIONS, ...(model?.assumptions || {}) }); const [view, setView] = useState('mrr');
   const state = useAutosave(a, (v) => api(`/api/models/${mid}`, { method: 'PATCH', body: { assumptions: v } }).then((r) => setModels((ms) => ms.map((m) => (m.id === mid ? r.model : m)))), [mid]);
-  const P = useMemo(() => project(plans, a), [plans, a]);
-  const all = useMemo(() => models.map((m) => ({ m, p: project(data.plans.filter((x) => x.model_id === m.id), m.id === mid ? a : { ...DEFAULT_ASSUMPTIONS, ...m.assumptions }) })), [models, a, mid, data.plans]);
+  // The projection starts from today's paying customers, so month 1 follows on from the Overview's MRR.
+  const livePl = useMemo(() => livePlans(data).plans, [data]);
+  const bookFor = (m) => currentBook(data.customers, data.usage, livePl, data.plans.filter((x) => x.model_id === m.id), m.is_live);
+  const B = useMemo(() => (model ? bookFor(model) : { month: null, book: [] }), [model, data, livePl]); // eslint-disable-line
+  const P = useMemo(() => project(plans, a, B.book), [plans, a, B]);
+  const all = useMemo(() => models.map((m) => ({ m, p: project(data.plans.filter((x) => x.model_id === m.id), m.id === mid ? a : { ...DEFAULT_ASSUMPTIONS, ...m.assumptions }, bookFor(m).book) })), [models, a, mid, data, livePl]); // eslint-disable-line
   const pick = (id) => { const m = models.find((x) => x.id === id); setMid(id); setA({ ...DEFAULT_ASSUMPTIONS, ...m.assumptions }); };
   const L = P.rows.map((r) => `M${r.m}`);
-  const chart = view === 'mrr' ? <Chart kind="bar" labels={L} stacks={[{ name: 'Base fees', color: '#0f766e', data: P.rows.map((r) => r.base) }, { name: 'Usage', color: '#5eead4', data: P.rows.map((r) => r.overage) }]} yFmt={(v) => F.k(v, 'USD')} />
+  // MRR and customers open with today's actual figure ("Now"), so the line visibly carries on from it.
+  const N = P.now ? [P.now] : []; const LN = [...(P.now ? ['Now'] : []), ...L];
+  const chart = view === 'mrr' ? <Chart kind="bar" labels={LN} stacks={[{ name: 'Base fees', color: '#0f766e', data: [...N, ...P.rows].map((r) => r.base) }, { name: 'Usage', color: '#5eead4', data: [...N, ...P.rows].map((r) => r.overage) }]} yFmt={(v) => F.k(v, 'USD')} />
     : view === 'cash' ? <Chart kind="line" labels={L} series={[{ name: 'Cash', color: '#0f766e', data: P.rows.map((r) => r.cash), area: true }]} refLines={[{ v: 0, label: 'Out of cash' }]} yFmt={(v) => F.k(v, 'USD')} />
-    : view === 'cust' ? <Chart kind="line" labels={L} series={[{ name: 'Active customers', color: '#2563eb', data: P.rows.map((r) => r.customers) }]} yFmt={(v) => F.n(v, 0)} />
+    : view === 'cust' ? <Chart kind="line" labels={LN} series={[{ name: 'Active customers', color: '#2563eb', data: [...N, ...P.rows].map((r) => r.customers) }]} yFmt={(v) => F.n(v, 0)} />
     : <Chart kind="line" labels={L} series={[{ name: 'Revenue', color: '#0f766e', data: P.rows.map((r) => r.rev) }, { name: 'Costs incl. acquisition', color: '#dc2626', data: P.rows.map((r) => r.cost + r.acq + r.fixed) }]} yFmt={(v) => F.k(v, 'USD')} />;
   return (<>
     <PageHead title="Projection" sub="Forward model from a price list's plans (mix, churn, typical usage) and these growth assumptions.">
@@ -34,7 +40,7 @@ export default function Projection({ data }) {
     <div className="grid proj-grid">
       <Card title="Growth assumptions" sub="Saved with this price list."><div className="grid g2">{ASSUMPTION_META.map(([k, l, suf, step]) => <div key={k} className="stack"><Num label={l} suffix={suf} value={a[k]} step={step} min={0} onChange={(v) => setA((s) => ({ ...s, [k]: v }))} /></div>)}</div>
         <p className="note">Plan mix, churn and typical usage come from the plans. <Link href="/pricing">Edit them on Pricing</Link>.</p></Card>
-      <Card title="Projection"><Tabs tabs={[['mrr', 'MRR'], ['cash', 'Cash'], ['cust', 'Customers'], ['pl', 'Revenue vs costs']]} value={view} onChange={setView} />{chart}</Card>
+      <Card title="Projection" sub={P.now ? `Starts from your ${F.n(P.now.customers)} paying customers in ${monthLabel(B.month)} (${usd(P.now.rev)} MRR${model?.is_live ? '' : ', repriced onto this list\'s cheapest plan for each'}), then adds new customers each month.` : 'No usage logged yet, so this starts from zero customers.'}><Tabs tabs={[['mrr', 'MRR'], ['cash', 'Cash'], ['cust', 'Customers'], ['pl', 'Revenue vs costs']]} value={view} onChange={setView} />{chart}</Card>
     </div>
     <Card title="Unit economics by plan" sub="LTV adds up monthly gross margin (after payment fees) as usage grows, weighted by the chance the customer is still there." style={{ marginTop: 16 }}>
       <div className="tbl-wrap"><table><thead><tr><th>Plan</th><th>First-month bill</th><th>Gross margin</th><th>Avg lifetime</th><th>LTV</th><th>CAC</th><th>LTV : CAC</th><th>CAC payback</th></tr></thead>

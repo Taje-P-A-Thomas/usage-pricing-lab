@@ -54,22 +54,32 @@ export const Card = ({ title, sub, right, children, className = '', style }) => 
     {children}
   </section>
 );
-// Counts a KPI's number up from zero the first time it appears. The server renders the final value.
+// Counts a KPI's number up from zero when it appears after the page has loaded (moving between pages
+// or tabs). On the first load the server's final figure stays put: no jump down to zero and back.
+let booted = false;
+const KPI_NUM = /^([^\d-]*)(-?[\d,]*\.?\d+)(.*)$/;
+function countParts(value) {
+  if (typeof value !== 'string' && typeof value !== 'number') return null;
+  const m = String(value).match(KPI_NUM); if (!m || /\d/.test(m[3])) return null;
+  const [, pre, num, post] = m; const target = parseFloat(num.replace(/,/g, ''));
+  if (!Number.isFinite(target) || target === 0) return null;
+  return { pre, post, target, dp: (num.split('.')[1] || '').length, commas: num.includes(',') };
+}
+const showAt = (c, v) => { let s = v.toFixed(c.dp); if (c.commas) s = Number(s).toLocaleString('en-US', { minimumFractionDigits: c.dp, maximumFractionDigits: c.dp }); return c.pre + s + c.post; };
+const reduced = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 function CountUp({ value }) {
-  const [shown, setShown] = useState(value);
+  const [shown, setShown] = useState(() => { const c = booted && !reduced() ? countParts(value) : null; return c ? showAt(c, 0) : value; });
   const done = useRef(false);
   useEffect(() => {
-    if (done.current || typeof value !== 'string' && typeof value !== 'number') { setShown(value); return; }
+    if (!booted) setTimeout(() => { booted = true; }, 0);
+    if (done.current || shown === value) { done.current = true; setShown(value); return; }
     done.current = true;
-    const m = String(value).match(/^([^\d-]*)(-?[\d,]*\.?\d+)(.*)$/);
-    if (!m || /\d/.test(m[3]) || (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)) { setShown(value); return; }
-    const [, pre, num, post] = m; const target = parseFloat(num.replace(/,/g, '')); const dp = (num.split('.')[1] || '').length; const commas = num.includes(',');
-    const t0 = performance.now(), dur = 900; let raf;
-    const tick = (t) => { const k = Math.max(0, Math.min(1, (t - t0) / dur)), e = 1 - Math.pow(1 - k, 3); const v = target * e;
-      let s = v.toFixed(dp); if (commas) s = Number(s).toLocaleString('en-US', { minimumFractionDigits: dp, maximumFractionDigits: dp });
-      setShown(k < 1 ? pre + s + post : value); if (k < 1) raf = requestAnimationFrame(tick); };
-    raf = requestAnimationFrame(tick); return () => cancelAnimationFrame(raf);
-  }, [value]);
+    const c = countParts(value); if (!c) { setShown(value); return; }
+    const t0 = performance.now(), dur = 800; let raf;
+    const tick = (t) => { const k = Math.max(0, Math.min(1, (t - t0) / dur)), e = 1 - Math.pow(1 - k, 3);
+      setShown(k < 1 ? showAt(c, c.target * e) : value); if (k < 1) raf = requestAnimationFrame(tick); };
+    raf = requestAnimationFrame(tick); return () => { cancelAnimationFrame(raf); setShown(value); };
+  }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
   // Screen readers hear the final figure once, never the numbers flying past.
   if (shown === value) return value;
   return <><span aria-hidden="true">{shown}</span><span className="sr-only">{value}</span></>;
