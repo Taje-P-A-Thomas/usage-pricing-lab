@@ -7,6 +7,10 @@ const security = [
   { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
 ];
 export default {
-  transpilePackages: ['@pillar/core'], serverExternalPackages: ['pg'], poweredByHeader: false,
-  async headers() { return [{ source: '/:path*', headers: security }]; },
+  transpilePackages: ['@pillar/core'],
+  serverExternalPackages: ['pg'],
+  poweredByHeader: false,
+  async headers() {
+    return [{ source: '/:path*', headers: security }];
+  },
 };

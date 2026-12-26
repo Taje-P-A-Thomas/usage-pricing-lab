@@ -6,5 +6,9 @@ import { logout, resetDemo } from '../actions';
 export const dynamic = 'force-dynamic';
 export default async function Layout({ children }) {
   const user = await requireUser(db);
-  return <AppShell app={APP} user={user} nav={APP.nav} logout={logout} resetDemo={resetDemo}>{children}</AppShell>;
+  return (
+    <AppShell app={APP} user={user} nav={APP.nav} logout={logout} resetDemo={resetDemo}>
+      {children}
+    </AppShell>
+  );
 }

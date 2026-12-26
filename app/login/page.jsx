@@ -9,5 +9,12 @@ export default async function Page({ searchParams }) {
   const sp = await searchParams;
   const u = await getUser(db);
   if (u && !u.is_demo) redirect('/');
-  return <LoginPage app={APP} features={APP.features} initialMode={sp?.mode === 'signup' ? 'signup' : 'login'} actions={{ login, signup, demo }} />;
+  return (
+    <LoginPage
+      app={APP}
+      features={APP.features}
+      initialMode={sp?.mode === 'signup' ? 'signup' : 'login'}
+      actions={{ login, signup, demo }}
+    />
+  );
 }

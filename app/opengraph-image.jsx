@@ -3,4 +3,6 @@ import { APP } from '@/lib/app';
 export const size = ogSize;
 export const contentType = 'image/png';
 export const alt = `${APP.name}: ${APP.tagline}`;
-export default function Image() { return ogImage(APP); }
+export default function Image() {
+  return ogImage(APP);
+}

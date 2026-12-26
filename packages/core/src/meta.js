@@ -8,9 +8,15 @@ export function siteMeta(APP) {
     description,
     applicationName: APP.name,
     authors: [{ name: 'Tajé Thomas' }],
-    openGraph: { type: 'website', siteName: APP.name, title: `${APP.name}: ${APP.tagline}`, description },
+    openGraph: {
+      type: 'website',
+      siteName: APP.name,
+      title: `${APP.name}: ${APP.tagline}`,
+      description,
+    },
     twitter: { card: 'summary_large_image', title: APP.name, description },
     robots: { index: true, follow: true },
   };
 }
-export const FONT_HREF = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap';
+export const FONT_HREF =
+  'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap';

@@ -10,12 +10,15 @@
   "dependencies": {
     "@pillar/core": "file:packages/core",
     "next": "15.5.31",
+    "pg": "^8.23.1",
     "react": "^19.1.0",
-    "react-dom": "^19.1.0",
-    "pg": "^8.23.1"
+    "react-dom": "^19.1.0"
   },
-  "author": "Taj\u00e9 Thomas",
+  "author": "Tajé Thomas",
   "engines": {
     "node": ">=20"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.3"
   }
 }

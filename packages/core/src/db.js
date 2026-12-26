@@ -28,12 +28,17 @@ export function createDb({ app, prefix, schema, seedUser }) {
   if (g[key]) return g[key];
   const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
   const local = url && /@(localhost|127\.0\.0\.1)[:/]/.test(url);
-  const pool = url ? new pg.Pool({
-    connectionString: url, ssl: local ? false : { rejectUnauthorized: false },
-    // Serverless: each function instance keeps only a few connections and lets idle ones go, and the first
-    // query after Neon has scaled to zero can take a few seconds while the database wakes.
-    max: 3, idleTimeoutMillis: 10_000, connectionTimeoutMillis: 20_000,
-  }) : null;
+  const pool = url
+    ? new pg.Pool({
+        connectionString: url,
+        ssl: local ? false : { rejectUnauthorized: false },
+        // Serverless: each function instance keeps only a few connections and lets idle ones go, and the first
+        // query after Neon has scaled to zero can take a few seconds while the database wakes.
+        max: 3,
+        idleTimeoutMillis: 10_000,
+        connectionTimeoutMillis: 20_000,
+      })
+    : null;
   let readyP = null;
 
   // Creates and seeds the shared demo account if it is missing. Runs at start-up and again
@@ -44,7 +49,7 @@ export function createDb({ app, prefix, schema, seedUser }) {
     const { hashPassword } = await import('./password.js');
     const u = await c.query(
       `INSERT INTO ${T.users} (email, name, pass_hash, is_demo) VALUES ($1, 'Demo visitor', $2, TRUE) RETURNING id`,
-      [`demo@${app}.demo`, await hashPassword(crypto.randomUUID())]
+      [`demo@${app}.demo`, await hashPassword(crypto.randomUUID())],
     );
     await seedUser(c, u.rows[0].id, { demo: true });
     return u.rows[0].id;
@@ -54,25 +59,46 @@ export function createDb({ app, prefix, schema, seedUser }) {
   const DEMO_MAX_AGE_H = 24;
   async function ensureDemo() {
     await ready();
-    const r = await one(`SELECT id, created_at < now() - make_interval(hours => $1) AS stale FROM ${T.users} WHERE is_demo LIMIT 1`, [DEMO_MAX_AGE_H]);
+    const r = await one(
+      `SELECT id, created_at < now() - make_interval(hours => $1) AS stale FROM ${T.users} WHERE is_demo LIMIT 1`,
+      [DEMO_MAX_AGE_H],
+    );
     if (r && !r.stale) return r.id;
     return tx(async (c) => {
       await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [app]);
-      const cur = (await c.query(`SELECT id, email, created_at < now() - make_interval(hours => $1) AS stale FROM ${T.users} WHERE is_demo LIMIT 1`, [DEMO_MAX_AGE_H])).rows[0];
+      const cur = (
+        await c.query(
+          `SELECT id, email, created_at < now() - make_interval(hours => $1) AS stale FROM ${T.users} WHERE is_demo LIMIT 1`,
+          [DEMO_MAX_AGE_H],
+        )
+      ).rows[0];
       if (!cur) return ensureDemoIn(c);
       if (!cur.stale) return cur.id;
       const { hashPassword } = await import('./password.js');
       // Keep visitors' demo sessions so anyone already inside simply sees the fresh data.
-      const keep = (await c.query(`SELECT id, expires_at FROM ${T.sessions} WHERE user_id = $1`, [cur.id])).rows;
+      const keep = (
+        await c.query(`SELECT id, expires_at FROM ${T.sessions} WHERE user_id = $1`, [cur.id])
+      ).rows;
       await c.query(`DELETE FROM ${T.users} WHERE id = $1`, [cur.id]);
-      await c.query(`INSERT INTO ${T.users} (id, email, name, pass_hash, is_demo) VALUES ($1, $2, 'Demo visitor', $3, TRUE)`, [cur.id, cur.email, await hashPassword(crypto.randomUUID())]);
-      for (const k of keep) await c.query(`INSERT INTO ${T.sessions} (id, user_id, expires_at) VALUES ($1, $2, $3)`, [k.id, cur.id, k.expires_at]);
+      await c.query(
+        `INSERT INTO ${T.users} (id, email, name, pass_hash, is_demo) VALUES ($1, $2, 'Demo visitor', $3, TRUE)`,
+        [cur.id, cur.email, await hashPassword(crypto.randomUUID())],
+      );
+      for (const k of keep)
+        await c.query(`INSERT INTO ${T.sessions} (id, user_id, expires_at) VALUES ($1, $2, $3)`, [
+          k.id,
+          cur.id,
+          k.expires_at,
+        ]);
       await seedUser(c, cur.id, { demo: true });
       return cur.id;
     });
   }
   async function init() {
-    if (!pool) throw new Error('No database configured. Set DATABASE_URL to your Postgres (Neon) connection string.');
+    if (!pool)
+      throw new Error(
+        'No database configured. Set DATABASE_URL to your Postgres (Neon) connection string.',
+      );
     const c = await pool.connect();
     try {
       await c.query('BEGIN');
@@ -82,7 +108,9 @@ export function createDb({ app, prefix, schema, seedUser }) {
       await ensureDemoIn(c);
       await c.query('COMMIT');
     } catch (e) {
-      try { await c.query('ROLLBACK'); } catch {}
+      try {
+        await c.query('ROLLBACK');
+      } catch {}
       readyP = null;
       throw e;
     } finally {

@@ -13,7 +13,9 @@ export async function getUser(db) {
   const u = await db.one(
     `SELECT u.id, u.email, u.name, u.is_demo, (u.is_demo AND u.created_at < now() - interval '24 hours') AS demo_stale
      FROM ${db.T.sessions} s JOIN ${db.T.users} u ON u.id = s.user_id
-     WHERE s.id = $1 AND s.expires_at > now()`, [sid]);
+     WHERE s.id = $1 AND s.expires_at > now()`,
+    [sid],
+  );
   // A returning demo visitor gets the daily rebuild too, so "today" and "overdue" stay meaningful.
   if (u?.demo_stale) await db.ensureDemo();
   if (u) delete u.demo_stale;
@@ -27,21 +29,34 @@ export async function requireUser(db) {
 async function startSession(db, userId) {
   const sid = randomBytes(32).toString('hex');
   if (Math.random() < 0.05) await db.q(`DELETE FROM ${db.T.sessions} WHERE expires_at < now()`);
-  await db.q(`INSERT INTO ${db.T.sessions} (id, user_id, expires_at) VALUES ($1, $2, now() + interval '${DAYS} days')`, [sid, userId]);
+  await db.q(
+    `INSERT INTO ${db.T.sessions} (id, user_id, expires_at) VALUES ($1, $2, now() + interval '${DAYS} days')`,
+    [sid, userId],
+  );
   (await cookies()).set(cname(db), sid, {
-    httpOnly: true, sameSite: 'lax', path: '/', maxAge: DAYS * 86400,
+    httpOnly: true,
+    sameSite: 'lax',
+    path: '/',
+    maxAge: DAYS * 86400,
     secure: process.env.NODE_ENV === 'production',
   });
 }
-const clean = (s, n = 200) => String(s || '').trim().slice(0, n);
+const clean = (s, n = 200) =>
+  String(s || '')
+    .trim()
+    .slice(0, n);
 
 export function makeAuthActions(db) {
   return {
     async login(_prev, fd) {
       const email = clean(fd.get('email')).toLowerCase();
       const pw = String(fd.get('password') || '');
-      const u = await db.one(`SELECT id, pass_hash FROM ${db.T.users} WHERE email = $1 AND NOT is_demo`, [email]);
-      if (!u || !(await verifyPassword(pw, u.pass_hash))) return { error: 'That email and password do not match an account.' };
+      const u = await db.one(
+        `SELECT id, pass_hash FROM ${db.T.users} WHERE email = $1 AND NOT is_demo`,
+        [email],
+      );
+      if (!u || !(await verifyPassword(pw, u.pass_hash)))
+        return { error: 'That email and password do not match an account.' };
       await startSession(db, u.id);
       redirect('/');
     },
@@ -49,12 +64,17 @@ export function makeAuthActions(db) {
       const email = clean(fd.get('email')).toLowerCase();
       const name = clean(fd.get('name'), 80) || email.split('@')[0];
       const pw = String(fd.get('password') || '');
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: 'Enter a valid email address.' };
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))
+        return { error: 'Enter a valid email address.' };
       if (pw.length < 8) return { error: 'Use a password of at least 8 characters.' };
-      if (await db.one(`SELECT 1 FROM ${db.T.users} WHERE email = $1`, [email])) return { error: 'An account with that email already exists. Sign in instead.' };
+      if (await db.one(`SELECT 1 FROM ${db.T.users} WHERE email = $1`, [email]))
+        return { error: 'An account with that email already exists. Sign in instead.' };
       const hash = await hashPassword(pw);
       const id = await db.tx(async (c) => {
-        const r = await c.query(`INSERT INTO ${db.T.users} (email, name, pass_hash) VALUES ($1, $2, $3) RETURNING id`, [email, name, hash]);
+        const r = await c.query(
+          `INSERT INTO ${db.T.users} (email, name, pass_hash) VALUES ($1, $2, $3) RETURNING id`,
+          [email, name, hash],
+        );
         if (fd.get('sample') === 'on') await db.seedUser(c, r.rows[0].id, { demo: false });
         return r.rows[0].id;
       });
@@ -77,7 +97,10 @@ export function makeAuthActions(db) {
       if (!u?.is_demo) return;
       await db.tx(async (c) => {
         await c.query(`DELETE FROM ${db.T.users} WHERE id = $1`, [u.id]);
-        const r = await c.query(`INSERT INTO ${db.T.users} (id, email, name, pass_hash, is_demo) VALUES ($1, $2, 'Demo visitor', $3, TRUE) RETURNING id`, [u.id, u.email, await hashPassword(crypto.randomUUID())]);
+        const r = await c.query(
+          `INSERT INTO ${db.T.users} (id, email, name, pass_hash, is_demo) VALUES ($1, $2, 'Demo visitor', $3, TRUE) RETURNING id`,
+          [u.id, u.email, await hashPassword(crypto.randomUUID())],
+        );
         await db.seedUser(c, r.rows[0].id, { demo: true });
       });
       await startSession(db, u.id);
