@@ -4,6 +4,7 @@ import { APP } from '@/lib/app';
 import { siteMeta, FONT_HREF } from '@pillar/core/meta';
 export const metadata = siteMeta(APP);
 export const viewport = { themeColor: '#0a0e1c', width: 'device-width', initialScale: 1 };
+/** @param {import('@pillar/core/meta').LayoutProps} props */
 export default function RootLayout({ children }) {
   return (
     <html lang="en">

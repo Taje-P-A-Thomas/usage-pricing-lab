@@ -35,7 +35,8 @@ export const PATCH = handler(db, async ({ user, params, body }) => {
       ).rows;
       for (const x of cust) {
         await c.query('UPDATE ue_customers SET plan_id = $1 WHERE id = $2', [
-          cheapest(plans, +x.units || 0).p.id,
+          // A price list always has at least one plan here.
+          /** @type {{ p: { id: number } }} */ (cheapest(plans, +x.units || 0)).p.id,
           x.id,
         ]);
         moved++;

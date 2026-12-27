@@ -6,6 +6,7 @@ import { F, signed } from '@pillar/core/fmt';
 import { actuals, bill, cheapest } from '@/lib/pricing';
 import { usd, units, pct, monthLabel, livePlans } from './util';
 
+/** @param {{ data: import('@/lib/types').AllData }} props */
 export default function Overview({ data }) {
   const { live, plans } = livePlans(data);
   const A = useMemo(() => actuals(data.customers, data.usage, plans), [data, plans]);
@@ -24,15 +25,20 @@ export default function Overview({ data }) {
         </Card>
       </>
     );
+  /** @type {Record<number, import('@/lib/types').Usage>} */
   const lastUse = {};
   for (const u of data.usage) lastUse[u.customer_id] = u; // usage is sorted by month
   const planBy = Object.fromEntries(plans.map((p) => [p.id, p]));
   const rows = data.customers
-    .filter((c) => lastUse[c.id]?.month === last.m && planBy[c.plan_id])
+    .filter((c) => lastUse[c.id]?.month === last.m && planBy[/** @type {number} */ (c.plan_id)])
     .map((c) => {
       const u = lastUse[c.id].units;
-      const b = bill(planBy[c.plan_id], u);
-      const best = cheapest(plans, u);
+      const b = bill(planBy[/** @type {number} */ (c.plan_id)], u);
+      // The customer is on a live plan, so the live list has at least one.
+      const best =
+        /** @type {{ p: import('@/lib/types').Plan, b: import('@/lib/pricing').Bill }} */ (
+          cheapest(plans, u)
+        );
       return { c, u, b, best: best.p.id !== c.plan_id ? best : null };
     })
     .sort((a, b) => b.b.total - a.b.total);
@@ -76,7 +82,7 @@ export default function Overview({ data }) {
           label={`Net revenue retention (${A.nrrSpan} mo)`}
           value={pct(A.nrr)}
           note={`Gross retention ${pct(A.grr)}`}
-          tone={A.nrr >= 1 ? 'ok' : A.nrr >= 0.9 ? 'warn' : 'bad'}
+          tone={Number(A.nrr) >= 1 ? 'ok' : Number(A.nrr) >= 0.9 ? 'warn' : 'bad'}
         />
         <Kpi
           label="Paying customers"
@@ -180,7 +186,7 @@ export default function Overview({ data }) {
                     <b>{c.name}</b>
                     <div className="note">{c.segment}</div>
                   </td>
-                  <td>{planBy[c.plan_id].name}</td>
+                  <td>{planBy[/** @type {number} */ (c.plan_id)].name}</td>
                   <td>{units(u)}</td>
                   <td>{usd(b.base)}</td>
                   <td>{usd(b.overage)}</td>

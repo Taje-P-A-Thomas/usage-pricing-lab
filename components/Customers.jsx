@@ -7,6 +7,14 @@ import { bill, cheapest } from '@/lib/pricing';
 import { usd, units, pct, monthLabel, livePlans } from './util';
 import { UsageTable } from './UsageTable';
 
+/** @typedef {import('@/lib/types').Customer} Customer */
+/** @typedef {import('@/lib/types').Usage} Usage */
+/**
+ * A customer being added (no id yet) or edited, as the form holds it.
+ * @typedef {{ id?: number, name: string, segment: string, plan_id: number | '',
+ *   start_month: string, cac: number | string, churned_on: string }} CustomerDraft
+ */
+/** @param {string} lastFull @returns {CustomerDraft} */
 const blank = (lastFull) => ({
   name: '',
   segment: 'SMB',
@@ -15,6 +23,7 @@ const blank = (lastFull) => ({
   cac: 500,
   churned_on: '',
 });
+/** @param {{ data: import('@/lib/types').AllData }} props */
 export default function Customers({ data }) {
   const router = useRouter();
   const [customers, setCustomers] = useState(data.customers);
@@ -24,23 +33,30 @@ export default function Customers({ data }) {
   const [q, setQ] = useState('');
   const [fPlan, setFPlan] = useState('');
   const [status, setStatus] = useState('active');
-  const [edit, setEdit] = useState(null);
-  const [open, setOpen] = useState(null);
+  const [edit, setEdit] = useState(/** @type {CustomerDraft | null} */ (null));
+  // The customer whose usage is open.
+  const [open, setOpen] = useState(/** @type {number | null} */ (null));
   const [paste, setPaste] = useState(false);
   const [pasteText, setPasteText] = useState('');
   const [err, setErr] = useState('');
-  const [uForm, setUForm] = useState({ month: data.lastFull, units: '' });
+  const [uForm, setUForm] = useState(
+    /** @type {{ month: string, units: number | string }} */ ({ month: data.lastFull, units: '' }),
+  );
   const byCust = useMemo(() => {
+    /** @type {Record<number, Usage[]>} */
     const m = {};
     for (const u of usage) (m[u.customer_id] ||= []).push(u);
-    for (const k in m) m[k].sort((a, b) => a.month.localeCompare(b.month));
+    for (const k in m)
+      m[/** @type {number} */ (/** @type {unknown} */ (k))].sort((a, b) =>
+        a.month.localeCompare(b.month),
+      );
     return m;
   }, [usage]);
   const rows = customers
     .map((c) => {
       const us = byCust[c.id] || [];
       const last = us[us.length - 1];
-      const p = planBy[c.plan_id];
+      const p = planBy[/** @type {number} */ (c.plan_id)];
       const b = p && last ? bill(p, last.units) : null;
       const prev = us[us.length - 2];
       return { c, us, last, p, b, trend: last && prev ? last.units / prev.units - 1 : null };
@@ -52,17 +68,20 @@ export default function Customers({ data }) {
         (status === 'all' || (status === 'active' ? !r.c.churned_on : !!r.c.churned_on)),
     )
     .sort((a, b) => (b.b?.total || 0) - (a.b?.total || 0));
+  /** @param {import('react').FormEvent} e */
   async function saveCust(e) {
+    // The form is only on screen while a customer is being edited.
+    const draft = /** @type {CustomerDraft} */ (edit);
     e.preventDefault();
     setErr('');
     try {
       const body = {
         ...edit,
-        plan_id: edit.plan_id === '' ? null : edit.plan_id,
-        churned_on: edit.churned_on || null,
+        plan_id: draft.plan_id === '' ? null : draft.plan_id,
+        churned_on: draft.churned_on || null,
       };
-      const r = edit.id
-        ? await api(`/api/customers/${edit.id}`, { method: 'PATCH', body })
+      const r = draft.id
+        ? await api(`/api/customers/${draft.id}`, { method: 'PATCH', body })
         : await api('/api/customers', { body });
       setCustomers((cs) =>
         [...cs.filter((c) => c.id !== r.customer.id), r.customer].sort((a, b) =>
@@ -72,27 +91,30 @@ export default function Customers({ data }) {
       setEdit(null);
       router.refresh();
     } catch (x) {
-      setErr(x.message);
+      setErr(/** @type {Error} */ (x).message);
     }
   }
   async function delCust() {
-    if (!confirm(`Delete ${edit.name} and their usage history?`)) return;
+    // Delete is a button in the edit dialog.
+    const cust = /** @type {CustomerDraft} */ (edit);
+    if (!confirm(`Delete ${cust.name} and their usage history?`)) return;
     try {
-      await api(`/api/customers/${edit.id}`, { method: 'DELETE', body: {} });
-      setCustomers((cs) => cs.filter((c) => c.id !== edit.id));
-      setUsage((us) => us.filter((u) => u.customer_id !== edit.id));
+      await api(`/api/customers/${cust.id}`, { method: 'DELETE', body: {} });
+      setCustomers((cs) => cs.filter((c) => c.id !== cust.id));
+      setUsage((us) => us.filter((u) => u.customer_id !== cust.id));
       setEdit(null);
     } catch (x) {
-      setErr(x.message);
+      setErr(/** @type {Error} */ (x).message);
     }
   }
-  const merge = (saved) =>
+  const merge = (/** @type {Usage[]} */ saved) =>
     setUsage((us) => {
-      const key = (u) => `${u.customer_id}|${u.month}`;
+      const key = (/** @type {Usage} */ u) => `${u.customer_id}|${u.month}`;
       const m = new Map(us.map((u) => [key(u), u]));
       saved.forEach((s) => m.set(key(s), s));
       return [...m.values()];
     });
+  /** @param {import('react').FormEvent} e */
   async function addUsage(e) {
     e.preventDefault();
     setErr('');
@@ -101,15 +123,16 @@ export default function Customers({ data }) {
       merge(r.saved);
       setUForm({ ...uForm, units: '' });
     } catch (x) {
-      setErr(x.message);
+      setErr(/** @type {Error} */ (x).message);
     }
   }
+  /** @param {number} id */
   async function delUsage(id) {
     try {
       await api(`/api/usage/${id}`, { method: 'DELETE', body: {} });
       setUsage((us) => us.filter((u) => u.id !== id));
     } catch (x) {
-      setErr(x.message);
+      setErr(/** @type {Error} */ (x).message);
     }
   }
   async function doPaste() {
@@ -128,12 +151,12 @@ export default function Customers({ data }) {
       setPaste(false);
       setPasteText('');
     } catch (x) {
-      setErr(x.message);
+      setErr(/** @type {Error} */ (x).message);
     }
   }
   const oc = customers.find((c) => c.id === open);
-  const ous = byCust[open] || [];
-  const op = oc && planBy[oc.plan_id];
+  const ous = byCust[/** @type {number} */ (open)] || [];
+  const op = oc && planBy[/** @type {number} */ (oc.plan_id)];
   const exportCsv = () =>
     download(
       'customers.csv',
@@ -391,7 +414,11 @@ export default function Customers({ data }) {
               (() => {
                 const u = ous[ous.length - 1];
                 const b = bill(op, u.units);
-                const best = cheapest(plans, u.units);
+                // The customer has a live plan here, so the live list has at least one.
+                const best =
+                  /** @type {NonNullable<ReturnType<typeof cheapest<import('@/lib/types').Plan>>>} */ (
+                    cheapest(plans, u.units)
+                  );
                 const tot = ous.reduce((x, z) => x + bill(op, z.units).margin, 0);
                 return (
                   <div className="invoice">

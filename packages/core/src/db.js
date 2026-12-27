@@ -37,6 +37,7 @@ export function poolConfig(url) {
   return { connectionString: url, ssl: { rejectUnauthorized: true } };
 }
 
+/** @param {string} p table prefix */
 const coreSchema = (p) => `
 CREATE TABLE IF NOT EXISTS ${p}users (
   id          SERIAL PRIMARY KEY,
@@ -54,6 +55,29 @@ CREATE TABLE IF NOT EXISTS ${p}sessions (
 CREATE INDEX IF NOT EXISTS ${p}sessions_user_idx ON ${p}sessions(user_id);
 ${LOGIN_ATTEMPTS_SCHEMA(p)}`;
 
+/** @typedef {import('pg').PoolClient} PgClient */
+/**
+ * Fills a new account with sample records, inside the transaction that created it.
+ * @typedef {(c: PgClient, userId: number, opt: { demo: boolean }) => Promise<void>} SeedUser
+ */
+/**
+ * An app's database: its table names, query helpers and the shared demo account.
+ * Rows come back as pg returns them; each app's lib/db.js says what its queries return.
+ * @typedef {object} Db
+ * @property {string} app
+ * @property {{ users: string, sessions: string, attempts: string }} T
+ * @property {(text: string, params?: unknown[]) => Promise<any[]>} q runs a query once the tables are ready
+ * @property {(text: string, params?: unknown[]) => Promise<any>} one the first row, or null
+ * @property {<R>(fn: (c: PgClient) => Promise<R>) => Promise<R>} tx runs fn inside one transaction
+ * @property {() => Promise<void>} ready
+ * @property {SeedUser} seedUser
+ * @property {() => Promise<number>} ensureDemo the demo account's id, rebuilt when a day old
+ */
+
+/**
+ * @param {{ app: string, prefix: string, schema: string, seedUser: SeedUser }} opts
+ * @returns {Db}
+ */
 export function createDb({ app, prefix, schema, seedUser }) {
   // Every table is prefixed, so all apps can share one database if needed.
   const T = {
@@ -61,9 +85,10 @@ export function createDb({ app, prefix, schema, seedUser }) {
     sessions: `${prefix}sessions`,
     attempts: `${prefix}login_attempts`,
   };
-  const g = globalThis;
+  const g = /** @type {typeof globalThis & Record<string, Db | undefined>} */ (globalThis);
   const key = `__pillar_${app}`;
-  if (g[key]) return g[key];
+  const known = g[key];
+  if (known) return known;
   const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
   const pool = url
     ? new pg.Pool({
@@ -75,10 +100,12 @@ export function createDb({ app, prefix, schema, seedUser }) {
         connectionTimeoutMillis: 20_000,
       })
     : null;
+  /** @type {Promise<void> | null} */
   let readyP = null;
 
   // Creates and seeds the shared demo account if it is missing. Runs at start-up and again
   // if someone deleted the demo account while the server was running.
+  /** @param {PgClient} c @returns {Promise<number>} */
   async function ensureDemoIn(c) {
     const { rows } = await c.query(`SELECT id FROM ${T.users} WHERE is_demo LIMIT 1`);
     if (rows.length) return rows[0].id;
@@ -93,6 +120,7 @@ export function createDb({ app, prefix, schema, seedUser }) {
   // The demo's sample data is dated relative to the day it was made, so rebuild it once it is a day old.
   // That keeps "today", "this month" and "overdue" meaningful for every visitor.
   const DEMO_MAX_AGE_H = 24;
+  /** @returns {Promise<number>} */
   async function ensureDemo() {
     await ready();
     const r = await one(
@@ -130,6 +158,7 @@ export function createDb({ app, prefix, schema, seedUser }) {
       return cur.id;
     });
   }
+  /** @returns {Promise<void>} */
   async function init() {
     if (!pool)
       throw new Error(
@@ -158,25 +187,31 @@ export function createDb({ app, prefix, schema, seedUser }) {
   /**
    * Runs a query once the tables are ready.
    * @param {string} text
-   * @param {any[]} [params]
+   * @param {unknown[]} [params]
    * @returns {Promise<any[]>} the rows
    */
   async function q(text, params = []) {
     await ready();
-    return (await pool.query(text, params)).rows;
+    // ready() has thrown already when there is no pool.
+    return (await /** @type {pg.Pool} */ (pool).query(text, params)).rows;
   }
   /**
    * Like q(), for one row.
    * @param {string} text
-   * @param {any[]} [params]
+   * @param {unknown[]} [params]
    * @returns {Promise<any>} the first row, or null
    */
   async function one(text, params = []) {
     return (await q(text, params))[0] || null;
   }
+  /**
+   * @template R
+   * @param {(c: PgClient) => Promise<R>} fn
+   * @returns {Promise<R>}
+   */
   async function tx(fn) {
     await ready();
-    const c = await pool.connect();
+    const c = await /** @type {pg.Pool} */ (pool).connect();
     try {
       await c.query('BEGIN');
       const r = await fn(c);
@@ -189,6 +224,7 @@ export function createDb({ app, prefix, schema, seedUser }) {
       c.release();
     }
   }
+  /** @type {Db} */
   const db = { app, T, q, one, tx, ready, seedUser, ensureDemo };
   g[key] = db;
   return db;

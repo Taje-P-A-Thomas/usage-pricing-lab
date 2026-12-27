@@ -6,6 +6,7 @@ import { project, currentBook, ASSUMPTION_META, DEFAULT_ASSUMPTIONS } from '@/li
 import { usd, pct, monthLabel, livePlans } from './util';
 import Link from 'next/link';
 
+/** @param {{ data: import('@/lib/types').AllData }} props */
 export default function Projection({ data }) {
   const [models, setModels] = useState(data.models);
   const [mid, setMid] = useState((data.models.find((m) => m.is_live) || data.models[0])?.id);
@@ -23,7 +24,7 @@ export default function Projection({ data }) {
   );
   // The projection starts from today's paying customers, so month 1 follows on from the Overview's MRR.
   const livePl = useMemo(() => livePlans(data).plans, [data]);
-  const bookFor = (m) =>
+  const bookFor = (/** @type {import('@/lib/types').PriceList} */ m) =>
     currentBook(
       data.customers,
       data.usage,
@@ -32,7 +33,10 @@ export default function Projection({ data }) {
       m.is_live,
     );
   const B = useMemo(
-    () => (model ? bookFor(model) : { month: null, book: [] }),
+    () =>
+      model
+        ? bookFor(model)
+        : /** @type {ReturnType<typeof bookFor>} */ ({ month: null, book: [] }),
     [model, data, livePl],
   ); // eslint-disable-line
   const P = useMemo(() => project(plans, a, B.book), [plans, a, B]);
@@ -48,8 +52,8 @@ export default function Projection({ data }) {
       })),
     [models, a, mid, data, livePl],
   ); // eslint-disable-line
-  const pick = (id) => {
-    const m = models.find((x) => x.id === id);
+  const pick = (/** @type {number} */ id) => {
+    const m = /** @type {import('@/lib/types').PriceList} */ (models.find((x) => x.id === id));
     setMid(id);
     setA({ ...DEFAULT_ASSUMPTIONS, ...m.assumptions });
   };
@@ -209,7 +213,7 @@ export default function Projection({ data }) {
           title="Projection"
           sub={
             P.now
-              ? `Starts from your ${F.n(P.now.customers)} paying customers in ${monthLabel(B.month)} ` +
+              ? `Starts from your ${F.n(P.now.customers)} paying customers in ${monthLabel(/** @type {string} */ (B.month))} ` +
                 `(${usd(P.now.rev)} MRR${model?.is_live ? '' : ", repriced onto this list's cheapest plan for each"}), ` +
                 `then adds new customers each month.`
               : 'No usage logged yet, so this starts from zero customers.'

@@ -8,21 +8,32 @@ import { withKeepalive } from './fmt.js';
 // screen unmounts (moving to another page), so a quick exit never loses it.
 // opts.delay sets the wait; set opts.quick.current = true just before a change to save it with no wait
 // (for clicks, radios and selects).
+/** @typedef {'saved' | 'saving' | 'error'} SaveStatus */
+/**
+ * @template T
+ * @param {T} value
+ * @param {(v: T) => unknown} save
+ * @param {unknown[]} [deps] which record is being edited
+ * @param {{ delay?: number, quick?: { current: boolean } }} [opts]
+ * @returns {SaveStatus}
+ */
 export function useAutosave(value, save, deps = [], opts = {}) {
-  const [state, setState] = useState('saved');
+  /** @typedef {{ v: T, save: (v: T) => unknown, depsKey: string }} Job */
+  const [state, setState] = useState(/** @type {SaveStatus} */ ('saved'));
   const first = useRef(true),
-    pending = useRef(null),
-    timer = useRef(null),
-    chain = useRef(Promise.resolve()),
+    pending = useRef(/** @type {Job | null} */ (null)),
+    timer = useRef(/** @type {ReturnType<typeof setTimeout> | undefined} */ (undefined)),
+    chain = useRef(/** @type {Promise<unknown>} */ (Promise.resolve())),
     alive = useRef(true),
     seq = useRef(0);
   const depsKey = JSON.stringify(deps);
+  /** @param {Job | null} job @param {boolean} [keep] */
   const run = (job, keep) => {
     if (!job) return;
     if (pending.current === job) pending.current = null;
     if (!pending.current) {
       clearTimeout(timer.current);
-      timer.current = null;
+      timer.current = undefined;
     }
     const my = ++seq.current;
     // Unload saves go out at once with keepalive so the browser finishes them after the page is gone.
@@ -75,6 +86,7 @@ export function useAutosave(value, save, deps = [], opts = {}) {
   }, []);
   return state;
 }
+/** @param {{ state: SaveStatus }} props */
 export const SaveState = ({ state }) => (
   <span role="status" aria-live="polite" className={'save-state ' + state}>
     {state === 'saving'

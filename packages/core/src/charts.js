@@ -1,5 +1,76 @@
 import { esc, F } from './fmt.js';
+/** @typedef {(v: number, step?: number) => string | number} ValueFmt */
+/**
+ * @typedef {object} LineSeries
+ * @property {string} name
+ * @property {string} color
+ * @property {number[]} data one value per label
+ * @property {boolean} [area] shade under the line
+ * @property {boolean} [dash] draw dashed, without the draw-in animation
+ * @property {number} [w] line width
+ */
+/** @typedef {{ v: number, label?: string, color?: string }} RefLine */
+/**
+ * @typedef {object} LineOpts
+ * @property {LineSeries[]} series
+ * @property {(string | number)[]} labels
+ * @property {number} [w]
+ * @property {number} [h]
+ * @property {number} [pl] left padding
+ * @property {RefLine[]} [refLines]
+ * @property {(v: number) => string | number} [yFmt]
+ * @property {number | null} [yMin]
+ * @property {number | null} [yMax]
+ * @property {number} [maxTicks]
+ * @property {string} [title]
+ * @property {boolean} [legend]
+ */
+/** @typedef {{ name: string, color: string, data: number[] }} BarStack */
+/**
+ * @typedef {object} BarOpts
+ * @property {(string | number | null | undefined)[]} labels
+ * @property {number[]} [values] one bar per label (when there are no stacks)
+ * @property {BarStack[]} [stacks]
+ * @property {string} [color]
+ * @property {string[]} [colors] a colour per bar (single series only)
+ * @property {(string | number)[]} [tips] hover text per bar, in place of the label
+ * @property {number} [w]
+ * @property {number} [h]
+ * @property {number} [pl]
+ * @property {number} [pb]
+ * @property {(v: number) => string | number} [yFmt]
+ * @property {boolean} [showVals]
+ * @property {string} [title]
+ * @property {boolean} [legend]
+ */
+/**
+ * @typedef {object} HbarOpts
+ * @property {(string | number)[]} labels
+ * @property {number[]} [values]
+ * @property {BarStack[]} [stacks]
+ * @property {string} [color]
+ * @property {string[]} [colors]
+ * @property {number} [rh] row height
+ * @property {number} [w]
+ * @property {number} [pl]
+ * @property {(v: number) => string | number} [xFmt]
+ * @property {(i: number) => string} [valFmt] label at the end of row i
+ * @property {string} [title]
+ * @property {boolean} [legend]
+ */
+/**
+ * @typedef {object} DonutOpts
+ * @property {number[]} values
+ * @property {(string | number)[]} labels
+ * @property {string[]} colors
+ * @property {number} [size]
+ * @property {string} [center]
+ * @property {string} [centerSub]
+ * @property {(v: number) => string | number} [fmt]
+ */
+/** @typedef {{ y0: number, y1: number, ticks: number[], step: number }} Axis */
 // SVG chart builders. Each returns an HTML string.
+/** @param {number} v */
 function niceMax(v) {
   if (v <= 0) return 1;
   const e = Math.pow(10, Math.floor(Math.log10(v)));
@@ -7,6 +78,7 @@ function niceMax(v) {
   return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * e;
 }
 // The smallest 1, 2 or 5 x 10^n step that is at least raw.
+/** @param {number} raw */
 function niceStep(raw) {
   if (!(raw > 0)) return 1;
   const e = Math.pow(10, Math.floor(Math.log10(raw)));
@@ -15,7 +87,14 @@ function niceStep(raw) {
 }
 // Evenly spaced axis ticks on "nice" steps (1/2/5 x 10^n). The range widens to whole steps, and if the
 // formatter would print two ticks the same (say 0.5 and 1 both as "1"), a coarser step is used.
-// Returns { y0, y1, ticks }.
+// Returns { y0, y1, ticks, step }.
+/**
+ * @param {number} mn
+ * @param {number} mx
+ * @param {ValueFmt} fmt
+ * @param {{ zero?: boolean, n?: number }} [opt]
+ * @returns {Axis}
+ */
 export function axisTicks(mn, mx, fmt, opt = {}) {
   if (!isFinite(mn) || !isFinite(mx)) {
     mn = 0;
@@ -28,8 +107,9 @@ export function axisTicks(mn, mx, fmt, opt = {}) {
   if (mn === mx) {
     mx = mn + 1;
   }
-  let step = niceStep((mx - mn) / (opt.n || 4)),
-    out = null;
+  let step = niceStep((mx - mn) / (opt.n || 4));
+  /** @type {Axis} */
+  let out = { y0: 0, y1: 0, ticks: [], step };
   for (let k = 0; k < 8; k++) {
     const lo = Math.floor(mn / step + 1e-9) * step,
       hi = Math.ceil(mx / step - 1e-9) * step;
@@ -45,6 +125,7 @@ export function axisTicks(mn, mx, fmt, opt = {}) {
   return out;
 }
 // Default value label: whole numbers as 1.2K / 3M, small steps with the decimals they need.
+/** @type {ValueFmt} */
 const autoFmt = (v, step) => {
   if (step && step < 1 && Math.abs(v) < 1000) {
     const d = Math.min(4, Math.max(0, -Math.floor(Math.log10(step) + 1e-9)));
@@ -53,22 +134,25 @@ const autoFmt = (v, step) => {
   return F.k(v).replace(/\.0(?=[KMB]$)/, '');
 };
 export const Chart = {
+  /** @param {LineOpts} o */
   line(o) {
     const W = o.w || 640,
       H = o.h || 260,
       P = { l: o.pl || 56, r: 16, t: 14, b: 28 };
     const S = o.series;
     let all = S.flatMap((s) => s.data).concat(o.refLines ? o.refLines.map((r) => r.v) : []);
-    const yf = o.yFmt || ((v) => F.k(v));
-    const af = o.yFmt ? (v) => o.yFmt(v) : autoFmt;
+    const yFmt = o.yFmt;
+    const yf = yFmt || ((/** @type {number} */ v) => F.k(v));
+    /** @type {ValueFmt} */
+    const af = yFmt ? (v) => yFmt(v) : autoFmt;
     const lo = o.yMin != null ? o.yMin : Math.min(...all),
       hi = o.yMax != null ? o.yMax : Math.max(...all);
     const ax = axisTicks(lo, hi, af, { zero: o.yMin == null });
     const y0 = ax.y0,
       y1 = ax.y1;
     const n = o.labels.length;
-    const X = (i) => P.l + (n < 2 ? 0 : (i * (W - P.l - P.r)) / (n - 1)),
-      Y = (v) => P.t + (H - P.t - P.b) * (1 - (v - y0) / (y1 - y0));
+    const X = (/** @type {number} */ i) => P.l + (n < 2 ? 0 : (i * (W - P.l - P.r)) / (n - 1)),
+      Y = (/** @type {number} */ v) => P.t + (H - P.t - P.b) * (1 - (v - y0) / (y1 - y0));
     let g = '';
     ax.ticks.forEach((v) => {
       g += `<line class="gl" x1="${P.l}" x2="${W - P.r}" y1="${Y(v)}" y2="${Y(v)}"/><text class="ax" x="${P.l - 6}" y="${Y(v) + 4}" text-anchor="end">${esc(af(v, ax.step))}</text>`;
@@ -109,20 +193,26 @@ export const Chart = {
         : '')
     );
   },
+  /** @param {BarOpts} o */
   bar(o) {
     const W = o.w || 640,
       H = o.h || 260,
       P = { l: o.pl || 56, r: 12, t: 14, b: o.pb || 30 };
-    const st = o.stacks || [{ name: '', color: o.color || 'var(--brand)', data: o.values }];
+    /** @type {BarStack[]} */
+    const st = o.stacks || [
+      { name: '', color: o.color || 'var(--brand)', data: /** @type {number[]} */ (o.values) },
+    ];
     const n = o.labels.length;
     const tot = o.labels.map((_, i) => st.reduce((a, s) => a + Math.max(0, s.data[i]), 0));
     const neg = o.labels.map((_, i) => st.reduce((a, s) => a + Math.min(0, s.data[i]), 0));
-    const yf = o.yFmt || ((v) => F.k(v));
-    const af = o.yFmt ? (v) => o.yFmt(v) : autoFmt;
+    const yFmt = o.yFmt;
+    const yf = yFmt || ((/** @type {number} */ v) => F.k(v));
+    /** @type {ValueFmt} */
+    const af = yFmt ? (v) => yFmt(v) : autoFmt;
     const ax = axisTicks(Math.min(...neg), Math.max(...tot), af);
     const y0 = ax.y0,
       y1 = ax.y1;
-    const Y = (v) => P.t + (H - P.t - P.b) * (1 - (v - y0) / (y1 - y0));
+    const Y = (/** @type {number} */ v) => P.t + (H - P.t - P.b) * (1 - (v - y0) / (y1 - y0));
     const bw = (W - P.l - P.r) / n;
     let g = '';
     ax.ticks.forEach((v) => {
@@ -167,17 +257,21 @@ export const Chart = {
         : '')
     );
   },
+  /** @param {HbarOpts} o */
   hbar(o) {
     const rows = o.labels.length,
       rh = o.rh || 34,
       W = o.w || 640,
       L = o.pl || 150,
       H = rows * rh + 8;
-    const st = o.stacks || [{ name: '', color: o.color || 'var(--brand)', data: o.values }];
+    /** @type {BarStack[]} */
+    const st = o.stacks || [
+      { name: '', color: o.color || 'var(--brand)', data: /** @type {number[]} */ (o.values) },
+    ];
     const tot = o.labels.map((_, i) => st.reduce((a, s) => a + Math.max(0, s.data[i]), 0));
     const mx = niceMax(Math.max(...tot, 1e-9));
-    const xf = o.xFmt || ((v) => F.k(v));
-    const X = (v) => ((W - L - 80) * v) / mx;
+    const xf = o.xFmt || ((/** @type {number} */ v) => F.k(v));
+    const X = (/** @type {number} */ v) => ((W - L - 80) * v) / mx;
     let g = '';
     o.labels.forEach((l, i) => {
       const y = i * rh + 4;
@@ -200,6 +294,7 @@ export const Chart = {
         : '')
     );
   },
+  /** @param {DonutOpts} o */
   donut(o) {
     const S = o.size || 220,
       R = S / 2 - 6,
@@ -214,7 +309,10 @@ export const Chart = {
       if (da <= 0) return;
       const a2 = a + Math.min(da, Math.PI * 2 - 1e-4);
       const L = da > Math.PI ? 1 : 0;
-      const p = (rr, an) => [c + rr * Math.cos(an), c + rr * Math.sin(an)];
+      const p = (/** @type {number} */ rr, /** @type {number} */ an) => [
+        c + rr * Math.cos(an),
+        c + rr * Math.sin(an),
+      ];
       const [x1, y1] = p(R, a),
         [x2, y2] = p(R, a2),
         [x3, y3] = p(r, a2),

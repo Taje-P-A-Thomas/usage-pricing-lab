@@ -134,7 +134,7 @@ const MISMATCH = 'That email and password do not match an account.';
  * Checks an email and password against the app's users, within the attempt limits.
  * @param {LimitDb & { one: (text: string, params?: any[]) => Promise<any> }} db
  * @param {{ email: string, password: string, ip: string }} attempt email already lower-cased
- * @returns {Promise<{ userId?: number, error?: string }>} the user's id, or the message to show
+ * @returns {Promise<{ userId: number, error?: undefined } | { error: string, userId?: undefined }>} the user's id, or the message to show
  */
 export async function checkSignIn(db, { email, password, ip }) {
   const keys = attemptKeys(email, ip);

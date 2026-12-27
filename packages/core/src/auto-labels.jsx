@@ -7,7 +7,7 @@ export function AutoLabels() {
   useEffect(() => {
     let n = 0;
     const ctl = 'input:not([type=hidden]):not([type=submit]):not([type=button]),select,textarea';
-    const named = (el) =>
+    const named = (/** @type {Element} */ el) =>
       el.getAttribute('aria-label') ||
       el.getAttribute('aria-labelledby') ||
       (el.id && document.querySelector(`label[for="${CSS.escape(el.id)}"]`)) ||
@@ -30,14 +30,15 @@ export function AutoLabels() {
         if (named(el)) return;
         const td = el.closest('td,th');
         if (td) {
-          const tr = td.parentElement,
+          // A cell always sits in a row, and a row in a table section.
+          const tr = /** @type {HTMLElement} */ (td.parentElement),
             table = td.closest('table');
           const col = [...tr.children].indexOf(td);
           const th = table?.querySelector('thead tr')?.children[col];
           // Join a header's parts with spaces so "Base fee / mo" and "US$" read as two words.
           const head = th
             ? [...th.childNodes]
-                .map((c) => c.textContent.trim())
+                .map((c) => /** @type {string} */ (c.textContent).trim())
                 .filter(Boolean)
                 .join(' ')
             : '';
@@ -45,7 +46,7 @@ export function AutoLabels() {
           const rowName =
             first && first !== td
               ? (fieldValue(first) || first.textContent || '').trim()
-              : `row ${[...tr.parentElement.children].indexOf(tr) + 1}`;
+              : `row ${[.../** @type {HTMLElement} */ (tr.parentElement).children].indexOf(tr) + 1}`;
           const label = [head, rowName].filter(Boolean).join(', ');
           if (label) {
             el.setAttribute('aria-label', label);
@@ -56,11 +57,16 @@ export function AutoLabels() {
         else if (el.title) el.setAttribute('aria-label', el.title);
       });
       document.querySelectorAll('button').forEach((b) => {
-        if (!b.getAttribute('aria-label') && b.title && /^[^\w]*$/.test(b.textContent.trim()))
+        if (
+          !b.getAttribute('aria-label') &&
+          b.title &&
+          /^[^\w]*$/.test(/** @type {string} */ (b.textContent).trim())
+        )
           b.setAttribute('aria-label', b.title);
       });
     };
     run();
+    /** @type {ReturnType<typeof setTimeout> | undefined} */
     let t;
     const mo = new MutationObserver(() => {
       clearTimeout(t);

@@ -1,4 +1,29 @@
 // Shared page metadata: titles, description and share cards for links posted on LinkedIn, WhatsApp or the portfolio.
+/**
+ * What every app says about itself (lib/app.js).
+ * @typedef {object} AppInfo
+ * @property {string} id
+ * @property {string} name
+ * @property {string} icon
+ * @property {string} tagline
+ * @property {string} headline
+ * @property {string} lede
+ * @property {string[]} features
+ * @property {string} brand
+ * @property {string} brand2
+ * @property {string} soft
+ * @property {string} [disclaimer]
+ * @property {NavItem[]} nav
+ */
+/** @typedef {{ href: string, label: string, match?: string[] }} NavItem */
+/**
+ * What Next.js passes a page: the route's [params] and the query string, both as promises.
+ * @typedef {{ params: Promise<Record<string, string>>,
+ *   searchParams: Promise<Record<string, string | string[] | undefined>> }} PageProps
+ */
+/** @typedef {{ children: import('react').ReactNode }} LayoutProps */
+
+/** @param {AppInfo} APP @returns {import('next').Metadata} */
 export function siteMeta(APP) {
   const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
   const description = APP.lede;

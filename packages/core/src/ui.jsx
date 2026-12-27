@@ -5,6 +5,13 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Chart as C } from './charts.js';
 import { AutoLabels } from './auto-labels.jsx';
 
+/** @typedef {import('react').ReactNode} Node */
+/**
+ * The page frame: header with the app's menu, the demo notice, the content and the footer.
+ * @param {{ app: import('./meta.js').AppInfo, user?: import('./auth.js').User | null,
+ *   nav?: import('./meta.js').NavItem[], logout: () => Promise<void>, resetDemo?: () => Promise<void>,
+ *   children?: Node }} props
+ */
 export function AppShell({ app, user, nav = [], logout, resetDemo, children }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
@@ -132,6 +139,8 @@ export const Card = ({ title, sub, right, children, className = '', style }) => 
 // or tabs). On the first load the server's final figure stays put: no jump down to zero and back.
 let booted = false;
 const KPI_NUM = /^([^\d-]*)(-?[\d,]*\.?\d+)(.*)$/;
+/** @typedef {{ pre: string, post: string, target: number, dp: number, commas: boolean }} CountParts */
+/** @param {unknown} value @returns {CountParts | null} */
 function countParts(value) {
   if (typeof value !== 'string' && typeof value !== 'number') return null;
   const m = String(value).match(KPI_NUM);
@@ -141,6 +150,7 @@ function countParts(value) {
   if (!Number.isFinite(target) || target === 0) return null;
   return { pre, post, target, dp: (num.split('.')[1] || '').length, commas: num.includes(',') };
 }
+/** @param {CountParts} c @param {number} v */
 const showAt = (c, v) => {
   let s = v.toFixed(c.dp);
   if (c.commas)
@@ -152,6 +162,7 @@ const showAt = (c, v) => {
 };
 const reduced = () =>
   typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+/** @param {{ value: string | number }} props */
 function CountUp({ value }) {
   const [shown, setShown] = useState(() => {
     const c = booted && !reduced() ? countParts(value) : null;
@@ -176,8 +187,9 @@ function CountUp({ value }) {
     }
     const t0 = performance.now(),
       dur = 800;
+    /** @type {number} */
     let raf;
-    const tick = (t) => {
+    const tick = (/** @type {number} */ t) => {
       const k = Math.max(0, Math.min(1, (t - t0) / dur)),
         e = 1 - Math.pow(1 - k, 3);
       setShown(k < 1 ? showAt(c, c.target * e) : value);
@@ -211,6 +223,11 @@ export const Kpi = ({ label, value, note, tone = '' }) => (
     {note != null && <div className="n">{note}</div>}
   </div>
 );
+/**
+ * A row of tabs; each entry is [value, label].
+ * @template {string | number} V
+ * @param {{ tabs: [V, Node][], value: V, onChange: (v: V) => void }} props
+ */
 export function Tabs({ tabs, value, onChange }) {
   return (
     <div className="tabs" role="tablist">
@@ -229,13 +246,18 @@ export function Tabs({ tabs, value, onChange }) {
     </div>
   );
 }
+/**
+ * A segmented control; each option is [value, label].
+ * @template {string | number | boolean} V
+ * @param {{ options: [V, Node][], value: V, onChange: (v: V) => void }} props
+ */
 export function Seg({ options, value, onChange }) {
   return (
     <div className="seg">
       {options.map(([v, l]) => (
         <button
           type="button"
-          key={v}
+          key={String(v)}
           aria-pressed={value === v}
           className={value === v ? 'on' : ''}
           onClick={() => onChange(v)}
@@ -246,10 +268,21 @@ export function Seg({ options, value, onChange }) {
     </div>
   );
 }
+/**
+ * @typedef {({ kind: 'line' } & import('./charts.js').LineOpts)
+ *   | ({ kind: 'bar' } & import('./charts.js').BarOpts)
+ *   | ({ kind: 'hbar' } & import('./charts.js').HbarOpts)
+ *   | ({ kind: 'donut' } & import('./charts.js').DonutOpts)} ChartProps
+ */
+/** @typedef {import('./charts.js').LineOpts | import('./charts.js').BarOpts | import('./charts.js').HbarOpts | import('./charts.js').DonutOpts} AnyChartOpts */
 // Charts draw at the container's real width, so text stays the same size on wide and narrow cards.
+/** @param {ChartProps} props */
 export function Chart({ kind, ...o }) {
+  /** @type {import('react').RefObject<HTMLDivElement | null>} */
   const ref = useRef(null);
-  const [w, setW] = useState(null);
+  /** @type {[number | null, import('react').Dispatch<import('react').SetStateAction<number | null>>]} */
+  const [w, setW] = useState(/** @type {number | null} */ (null));
+  const { w: fixedW, title } = /** @type {{ w?: number, title?: string }} */ (o);
   useEffect(() => {
     const el = ref.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
@@ -260,15 +293,16 @@ export function Chart({ kind, ...o }) {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const opts = kind !== 'donut' && !o.w && w ? { ...o, w: Math.max(300, w) } : o;
-  const html = C[kind](opts);
+  const opts = kind !== 'donut' && !fixedW && w ? { ...o, w: Math.max(300, w) } : o;
+  // kind and opts always belong together (ChartProps); the builder's own type checks each kind.
+  const html = /** @type {(o: AnyChartOpts) => string} */ (C[kind])(opts);
   // Name the chart after its card so screen readers say what it shows, not just "Bar chart".
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     const svg = el.querySelector('svg');
     if (!svg) return;
-    const t = o.title || el.closest('.card')?.querySelector('h2')?.textContent;
+    const t = title || el.closest('.card')?.querySelector('h2')?.textContent;
     svg.setAttribute('role', 'img');
     if (t) svg.setAttribute('aria-label', `Chart: ${t}`);
   });
@@ -345,12 +379,12 @@ export function Empty({ title, children }) {
  *   wide?: boolean }} props
  */
 export function Modal({ open, onClose, title, children, wide }) {
-  /** @type {import('react').RefObject<HTMLDivElement>} */
+  /** @type {import('react').RefObject<HTMLDivElement | null>} */
   const box = useRef(null);
   useEffect(() => {
     if (!open) return;
     const before = /** @type {HTMLElement | null} */ (document.activeElement);
-    const k = (e) => {
+    const k = (/** @type {KeyboardEvent} */ e) => {
       if (e.key === 'Escape') onClose();
       if (e.key === 'Tab' && box.current) {
         // keep keyboard focus inside the dialog

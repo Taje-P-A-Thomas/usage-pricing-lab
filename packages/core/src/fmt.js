@@ -1,23 +1,41 @@
+/**
+ * A number, or a value that reads as one (Postgres sends NUMERIC and COUNT columns as strings).
+ * Anything else formats as 0.
+ * @typedef {number | string | null | undefined} NumLike
+ */
+
+/** HTML-escapes a value for use in markup. @param {unknown} s @returns {string} */
 export const esc = (s) =>
   String(s ?? '').replace(
     /[&<>"']/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+    (c) =>
+      /** @type {Record<string, string>} */ ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;',
+      })[c],
   );
 // Rounds first, so a tiny negative like -0.004 prints as 0, never "-0".
+/** @param {NumLike} v @param {number} d @returns {number} */
 const r0 = (v, d) => {
-  const x = +(+v).toFixed(d);
+  const x = +Number(v).toFixed(d);
   return x === 0 ? 0 : x;
 };
 // toFixed that never prints "-0" or "-0.0"; signed() adds "+" to values that round above zero.
+/** @param {NumLike} v @param {number} [d] @returns {string} */
 export const fix = (v, d = 0) => {
-  const s = (isFinite(v) ? +v : 0).toFixed(d);
+  const s = (isFinite(Number(v)) ? Number(v) : 0).toFixed(d);
   return /^-0(\.0+)?$/.test(s) ? s.slice(1) : s;
 };
+/** @param {NumLike} v @param {number} [d] @returns {string} */
 export const signed = (v, d = 0) => {
   const s = fix(v, d);
   return (+s > 0 ? '+' : '') + s;
 };
 // "a" or "an" before a number as it is read aloud: an 8%, an 11.5%, an 18, an 80; a 1.5%, a 110.
+/** @param {number | string} num @returns {'a' | 'an'} */
 export const article = (num) => {
   const t = String(num).replace(/^[^\d]*/, '');
   const i = t.split('.')[0].replace(/,/g, '');
@@ -26,20 +44,25 @@ export const article = (num) => {
   return 'a';
 };
 // Newer browsers print September as "Sept" in British-style dates; use "Sep" like every other month.
+/** @param {string} s @returns {string} */
 export const noSept = (s) => String(s).replace(/\bSept\b/g, 'Sep');
+/** Number, money, percent and date formatters. */
 export const F = {
+  /** @param {NumLike} v @param {number} [d] @returns {string} */
   n: (v, d = 0) =>
-    (isFinite(v) ? r0(v, d) : 0).toLocaleString('en-US', {
+    (isFinite(Number(v)) ? r0(v, d) : 0).toLocaleString('en-US', {
       minimumFractionDigits: d,
       maximumFractionDigits: d,
     }),
+  /** @param {NumLike} v @param {string} [cur] @param {number} [d] @returns {string} */
   m: (v, cur = 'USD', d = 0) => {
     const s = cur === 'JMD' ? 'J$' : 'US$';
-    const x = isFinite(v) ? r0(v, d) : 0;
+    const x = isFinite(Number(v)) ? r0(v, d) : 0;
     return (x < 0 ? '-' : '') + s + F.n(Math.abs(x), d);
   },
-  k: (v, cur) => {
-    v = isFinite(v) ? +v : 0;
+  /** @param {NumLike} raw @param {string} [cur] @returns {string} */
+  k: (raw, cur) => {
+    const v = isFinite(Number(raw)) ? Number(raw) : 0;
     const a = Math.abs(v),
       s = cur ? (cur === 'JMD' ? 'J$' : 'US$') : '';
     let t;
@@ -49,7 +72,9 @@ export const F = {
     else t = String(Math.round(a));
     return (v < 0 && t !== '0' ? '-' : '') + s + t;
   },
-  p: (v, d = 1) => (isFinite(v) ? r0(v * 100, d).toFixed(d) : '0') + '%',
+  /** @param {NumLike} v @param {number} [d] @returns {string} */
+  p: (v, d = 1) => (isFinite(Number(v)) ? r0(Number(v) * 100, d).toFixed(d) : '0') + '%',
+  /** @param {string | number | Date | null | undefined} v @returns {string} */
   d: (v) =>
     v
       ? noSept(
@@ -60,6 +85,7 @@ export const F = {
           }),
         )
       : '',
+  /** @param {string | number | Date | null | undefined} v @returns {string} */
   dt: (v) =>
     v
       ? noSept(
@@ -72,6 +98,7 @@ export const F = {
         )
       : '',
 };
+/** Seeded pseudo-random numbers in [0, 1). @param {number} seed @returns {() => number} */
 export function rng(seed) {
   return function () {
     seed |= 0;
@@ -82,12 +109,13 @@ export function rng(seed) {
   };
 }
 // Cells that start like a spreadsheet formula get a leading apostrophe so they open as text.
+/** @param {unknown[][]} rows @returns {string} */
 export function toCSV(rows) {
   return rows
     .map((r) =>
       r
-        .map((c) => {
-          c = c == null ? '' : String(c);
+        .map((cell) => {
+          let c = cell == null ? '' : String(cell);
           if (/^[=+@\t\r]/.test(c) || /^-[^0-9.]/.test(c)) c = "'" + c;
           return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c;
         })
@@ -95,6 +123,7 @@ export function toCSV(rows) {
     )
     .join('\n');
 }
+/** Saves text as a file in the browser. @param {string} name @param {string} text @param {string} [type] */
 export function download(name, text, type = 'text/plain') {
   const b = new Blob([text], { type });
   const a = document.createElement('a');
@@ -110,6 +139,7 @@ export function download(name, text, type = 'text/plain') {
 // Requests started inside withKeepalive(fn) use fetch's keepalive, so they still reach the server
 // when the page is closing. fn must call api() before its first await.
 let KEEP = false;
+/** @template T @param {() => T} fn @returns {T} */
 export function withKeepalive(fn) {
   KEEP = true;
   try {
@@ -118,6 +148,12 @@ export function withKeepalive(fn) {
     KEEP = false;
   }
 }
+/**
+ * Calls one of the app's JSON routes and returns the parsed reply (whatever that route sends).
+ * @param {string} url
+ * @param {{ method?: string, body?: unknown }} [opts]
+ * @returns {Promise<any>}
+ */
 export async function api(url, opts = {}) {
   const method = opts.method || (opts.body ? 'POST' : 'GET');
   const write = !['GET', 'HEAD'].includes(method);

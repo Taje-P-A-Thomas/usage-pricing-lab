@@ -3,6 +3,10 @@ import { bill } from '@/lib/pricing';
 import { usd, units, monthLabel } from './util';
 
 /** `plan` is the customer's pricing plan (or null), used to show each month's bill. */
+/**
+ * @param {{ usage: import('@/lib/types').Usage[], plan: import('@/lib/pricing').PlanPrice | null | undefined,
+ *   onDelete: (id: number) => void }} props
+ */
 export function UsageTable({ usage, plan, onDelete }) {
   return (
     <div className="tbl-wrap" style={{ maxHeight: 240 }}>

@@ -11,7 +11,8 @@ import {
   lockMessage,
 } from '../src/login-limit.js';
 
-const hdrs = (o) => ({ get: (k) => o[k] ?? null });
+/** @param {Record<string, string>} o */
+const hdrs = (o) => ({ get: (/** @type {string} */ k) => o[k] ?? null });
 
 test('the IP address comes from x-real-ip, then the first x-forwarded-for entry', () => {
   assert.equal(
@@ -31,14 +32,16 @@ test('attempts count against the account, and the IP address when known', () => 
 });
 
 test('sign-in pauses once a counter reaches its limit inside the window', () => {
+  /** @param {number} fails @param {number} secs_left */
   const acct = (fails, secs_left) => ({ key: 'acct:a@b.co', fails, secs_left });
+  /** @param {number} fails @param {number} secs_left */
   const ip = (fails, secs_left) => ({ key: 'ip:1.2.3.4', fails, secs_left });
   assert.equal(lockFrom([]), null);
   assert.equal(lockFrom([acct(LIMITS.acct - 1, 600)]), null);
-  assert.match(lockFrom([acct(LIMITS.acct, 600)]), /paused for 10 minutes/);
+  assert.match(String(lockFrom([acct(LIMITS.acct, 600)])), /paused for 10 minutes/);
   assert.equal(lockFrom([acct(LIMITS.acct + 3, -5)]), null, 'window over');
   assert.equal(lockFrom([ip(LIMITS.acct, 600)]), null, 'an IP address may fail more often');
-  assert.match(lockFrom([ip(LIMITS.ip, 30), acct(LIMITS.acct, 120)]), /2 minutes/);
+  assert.match(String(lockFrom([ip(LIMITS.ip, 30), acct(LIMITS.acct, 120)])), /2 minutes/);
 });
 
 test('the pause message is clear and never says 0 minutes', () => {
@@ -49,7 +52,8 @@ test('the pause message is clear and never says 0 minutes', () => {
 
 const url = process.env.DATABASE_URL;
 const dbTest = url ? test : test.skip;
-let db = null;
+/** @type {import('../src/db.js').Db} */
+let db;
 const prefix = `ll${process.pid}_`;
 
 async function setup() {
@@ -66,7 +70,7 @@ async function setup() {
 }
 
 after(async () => {
-  if (!db) return;
+  if (!db) return; // the database tests were skipped
   await db.q(
     `DROP TABLE IF EXISTS ${prefix}login_attempts, ${prefix}sessions, ${prefix}users CASCADE`,
   );
@@ -84,16 +88,22 @@ dbTest('5 wrong passwords lock the account; the right one works again later', as
       (await checkSignIn(db, bad)).error,
       'That email and password do not match an account.',
     );
-  assert.match((await checkSignIn(db, bad)).error, /Too many sign-in attempts/, '5th failure');
   assert.match(
-    (await checkSignIn(db, good)).error,
+    String((await checkSignIn(db, bad)).error),
+    /Too many sign-in attempts/,
+    '5th failure',
+  );
+  assert.match(
+    String((await checkSignIn(db, good)).error),
     /Too many sign-in attempts/,
     'locked even when right',
   );
 
   // Another account from another address is not affected.
   assert.match(
-    (await checkSignIn(db, { email: 'bo@example.com', password: 'x', ip: '198.51.100.1' })).error,
+    String(
+      (await checkSignIn(db, { email: 'bo@example.com', password: 'x', ip: '198.51.100.1' })).error,
+    ),
     /do not match/,
   );
 
@@ -102,7 +112,7 @@ dbTest('5 wrong passwords lock the account; the right one works again later', as
   assert.ok('userId' in (await checkSignIn(db, good)));
   const left = await db.q(`SELECT key FROM ${db.T.attempts} ORDER BY key`);
   assert.deepEqual(
-    left.map((r) => r.key),
+    left.map((/** @type {{ key: string }} */ r) => r.key),
     ['acct:bo@example.com', 'ip:198.51.100.1', 'ip:203.0.113.7'],
   );
 });
@@ -113,7 +123,7 @@ dbTest('one IP address guessing at many accounts is paused after 20 failures', a
   for (let i = 0; i < LIMITS.ip; i++)
     await checkSignIn(db, { email: `user${i}@example.com`, password: 'guess', ip });
   const r = await checkSignIn(db, { email: 'ana@example.com', password: 'correct horse', ip });
-  assert.match(r.error, /Too many sign-in attempts/);
+  assert.match(String(r.error), /Too many sign-in attempts/);
   // The same person from another address still gets in.
   const other = await checkSignIn(db, {
     email: 'ana@example.com',
@@ -127,5 +137,5 @@ dbTest('the demo account cannot be signed in to with a password', async () => {
   const demoEmail = (await db.one(`SELECT email FROM ${db.T.users} WHERE is_demo`)).email;
   await db.q(`DELETE FROM ${db.T.attempts}`);
   const r = await checkSignIn(db, { email: demoEmail, password: 'anything', ip: '192.0.2.9' });
-  assert.match(r.error, /do not match/);
+  assert.match(String(r.error), /do not match/);
 });

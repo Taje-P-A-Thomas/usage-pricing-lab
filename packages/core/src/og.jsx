@@ -1,6 +1,7 @@
 import { ImageResponse } from 'next/og';
 // A branded 1200x630 share card, drawn at request time from the app's own name, colours and headline.
 export const ogSize = { width: 1200, height: 630 };
+/** @param {import('./meta.js').AppInfo} APP */
 export function ogImage(APP) {
   const initials = APP.name
     .split(/\s+/)

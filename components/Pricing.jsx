@@ -6,6 +6,9 @@ import { api, F } from '@pillar/core/fmt';
 import { bill, switchPoint, actuals } from '@/lib/pricing';
 import { usd, units, pct, livePlans } from './util';
 
+/** @typedef {import('@/lib/types').Plan} Plan */
+/** @typedef {Exclude<keyof Plan, 'id' | 'model_id' | 'position'>} PlanField */
+/** @type {[PlanField, string, string][]} field, heading, unit ('text' for the name) */
 const COLS = [
   ['name', 'Plan', 'text'],
   ['base_fee', 'Base fee / mo', 'US$'],
@@ -28,6 +31,7 @@ const PAL = [
   '#65a30d',
   '#475569',
 ];
+/** @param {{ data: import('@/lib/types').AllData }} props */
 export default function Pricing({ data }) {
   const router = useRouter();
   const [models, setModels] = useState(data.models);
@@ -35,7 +39,11 @@ export default function Pricing({ data }) {
   const [mid, setMid] = useState((data.models.find((m) => m.is_live) || data.models[0])?.id);
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
-  const [modal, setModal] = useState(null);
+  const [modal, setModal] = useState(
+    /** @type {{ kind: 'new' | 'edit', name: string, notes: string, copy?: boolean } | null} */ (
+      null
+    ),
+  );
   const model = models.find((m) => m.id === mid);
   const mp = plans.filter((p) => p.model_id === mid);
   const { plans: livePl, live } = livePlans({ models, plans });
@@ -58,13 +66,15 @@ export default function Pricing({ data }) {
       b = nxt.series[n - 1];
     const per = Object.keys(a.perCust)
       .map((id) => ({
-        c: data.customers.find((x) => x.id === +id),
+        // Every billed customer is in the list.
+        c: /** @type {import('@/lib/types').Customer} */ (data.customers.find((x) => x.id === +id)),
         was: a.perCust[id],
         now: b.perCust[id] || 0,
       }))
       .sort((x, y) => y.now - y.was - (x.now - x.was));
-    const tot = (s) => s.series.reduce((x, r) => x + r.total, 0);
-    const mar = (s) => s.series.reduce((x, r) => x + r.total - r.cost, 0);
+    /** @typedef {ReturnType<typeof actuals>} Actuals */
+    const tot = (/** @type {Actuals} */ s) => s.series.reduce((x, r) => x + r.total, 0);
+    const mar = (/** @type {Actuals} */ s) => s.series.reduce((x, r) => x + r.total - r.cost, 0);
     return {
       a,
       b,
@@ -75,6 +85,7 @@ export default function Pricing({ data }) {
       less: per.filter((p) => p.now < p.was - 0.5).length,
     };
   }, [model, mp, data, livePl]);
+  /** @param {Plan} p @param {PlanField} k @param {string} v as typed */
   async function savePlan(p, k, v) {
     setErr('');
     const next = { ...p, [k]: k === 'name' ? v : +v };
@@ -83,10 +94,10 @@ export default function Pricing({ data }) {
       const r = await api(`/api/plans/${p.id}`, { method: 'PATCH', body: { [k]: v } });
       setPlans((ps) => ps.map((x) => (x.id === p.id ? { ...r.plan, ...numify(r.plan) } : x)));
     } catch (e) {
-      setErr(e.message);
+      setErr(/** @type {Error} */ (e).message);
     }
   }
-  const numify = (p) =>
+  const numify = (/** @type {Plan} */ p) =>
     Object.fromEntries(COLS.filter((c) => c[2] !== 'text').map(([k]) => [k, +p[k]]));
   async function addPlan() {
     setErr('');
@@ -108,16 +119,17 @@ export default function Pricing({ data }) {
       });
       setPlans((ps) => [...ps, { ...r.plan, ...numify(r.plan) }]);
     } catch (e) {
-      setErr(e.message);
+      setErr(/** @type {Error} */ (e).message);
     }
   }
+  /** @param {Plan} p */
   async function delPlan(p) {
     setErr('');
     try {
       await api(`/api/plans/${p.id}`, { method: 'DELETE', body: {} });
       setPlans((ps) => ps.filter((x) => x.id !== p.id));
     } catch (e) {
-      setErr(e.message);
+      setErr(/** @type {Error} */ (e).message);
     }
   }
   async function makeLive() {
@@ -130,41 +142,55 @@ export default function Pricing({ data }) {
       );
       router.refresh();
     } catch (e) {
-      setErr(e.message);
+      setErr(/** @type {Error} */ (e).message);
     }
   }
+  /** @param {import('react').FormEvent} e */
   async function submitModal(e) {
+    // The form is only on screen while the dialog is open.
+    const form = /** @type {{ kind: string, name: string, notes: string, copy?: boolean }} */ (
+      modal
+    );
     e.preventDefault();
     setErr('');
     try {
-      if (modal.kind === 'new') {
+      if (form.kind === 'new') {
         const r = await api('/api/models', {
-          body: { name: modal.name, notes: modal.notes, copy_from: modal.copy ? mid : undefined },
+          body: { name: form.name, notes: form.notes, copy_from: form.copy ? mid : undefined },
         });
         setModels((ms) => [...ms, r.model]);
-        setPlans((ps) => [...ps, ...r.plans.map((p) => ({ ...p, ...numify(p) }))]);
+        setPlans((ps) => [
+          ...ps,
+          ...r.plans.map((/** @type {Plan} */ p) => ({ ...p, ...numify(p) })),
+        ]);
         setMid(r.model.id);
       } else {
         const r = await api(`/api/models/${mid}`, {
           method: 'PATCH',
-          body: { name: modal.name, notes: modal.notes },
+          body: { name: form.name, notes: form.notes },
         });
         setModels((ms) => ms.map((m) => (m.id === mid ? r.model : m)));
       }
       setModal(null);
     } catch (x) {
-      setErr(x.message);
+      setErr(/** @type {Error} */ (x).message);
     }
   }
   async function delModel() {
-    if (!confirm(`Delete "${model.name}" and its plans?`)) return;
+    // The delete button belongs to the selected price list.
+    if (
+      !confirm(
+        `Delete "${/** @type {import('@/lib/types').PriceList} */ (model).name}" and its plans?`,
+      )
+    )
+      return;
     try {
       await api(`/api/models/${mid}`, { method: 'DELETE', body: {} });
       const rest = models.filter((m) => m.id !== mid);
       setModels(rest);
       setMid(rest[0]?.id);
     } catch (e) {
-      setErr(e.message);
+      setErr(/** @type {Error} */ (e).message);
     }
   }
   return (

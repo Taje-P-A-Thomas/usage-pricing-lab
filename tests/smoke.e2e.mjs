@@ -21,7 +21,13 @@ const skip = !process.env.DATABASE_URL
 
 // Pages come from the app folder. Route groups like (app) don't appear in the URL; pages with a
 // [param] are opened through the first link to them found on the other pages.
+/**
+ * @param {string} dir
+ * @param {string[]} [parts]
+ * @returns {string[]}
+ */
 function findPages(dir, parts = []) {
+  /** @type {string[]} */
   const out = [];
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     if (e.isDirectory() && !e.name.startsWith('_') && e.name !== 'api') {
@@ -37,10 +43,11 @@ const pages = findPages(path.join(appDir, 'app')).filter((p) => p !== '/login');
 const fixed = pages.filter((p) => !p.includes('['));
 const dynamic = pages.filter((p) => p.includes('['));
 
+/** @type {import('node:child_process').ChildProcess | undefined} */
 let server;
 let log = '';
 let cookie = '';
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const sleep = (/** @type {number} */ ms) => new Promise((r) => setTimeout(r, ms));
 
 before(async () => {
   if (skip) return;
@@ -50,8 +57,8 @@ before(async () => {
     env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
-  server.stdout.on('data', (d) => (log += d));
-  server.stderr.on('data', (d) => (log += d));
+  server.stdout?.on('data', (d) => (log += d));
+  server.stderr?.on('data', (d) => (log += d));
   for (let i = 0; i < 120; i++) {
     try {
       await fetch(base + '/api/health');
@@ -86,8 +93,9 @@ test('smoke', { skip }, async (t) => {
     assert.ok(cookie, 'no session cookie after the demo sign-in');
   });
 
+  /** @type {Set<string>} */
   const links = new Set();
-  const open = async (p) => {
+  const open = async (/** @type {string} */ p) => {
     const res = await fetch(base + p, { headers: { cookie }, redirect: 'manual' });
     const html = await res.text();
     for (const m of html.matchAll(/href="(\/[^"#?]*)/g)) links.add(m[1]);
@@ -99,7 +107,7 @@ test('smoke', { skip }, async (t) => {
     const re = new RegExp('^' + p.replace(/\[[^\]]+\]/g, '[^/]+') + '$');
     const target = [...links].find((l) => re.test(l));
     await t.test(`opens ${p}`, { skip: target ? false : 'no link to it on the other pages' }, () =>
-      open(target),
+      open(/** @type {string} */ (target)),
     );
   }
 

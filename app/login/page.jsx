@@ -5,6 +5,7 @@ import { db } from '@/lib/db';
 import { APP } from '@/lib/app';
 import { login, signup, demo } from '../actions';
 export const dynamic = 'force-dynamic';
+/** @param {Pick<import('@pillar/core/meta').PageProps, 'searchParams'>} props */
 export default async function Page({ searchParams }) {
   const sp = await searchParams;
   const u = await getUser(db);

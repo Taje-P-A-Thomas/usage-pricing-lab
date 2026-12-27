@@ -5,6 +5,6 @@ export async function GET() {
     await db.ready();
     return Response.json({ ok: true, app: db.app });
   } catch (e) {
-    return Response.json({ ok: false, error: e.message }, { status: 500 });
+    return Response.json({ ok: false, error: /** @type {Error} */ (e).message }, { status: 500 });
   }
 }

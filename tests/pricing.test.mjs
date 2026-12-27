@@ -15,7 +15,8 @@ import {
 register('./helpers/next-resolve.mjs', import.meta.url);
 const { planFields, assumptions, month } = await import('../lib/fields.js');
 
-const close = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} is not ${b}`);
+/** @param {number | null} a @param {number} b @param {number} [eps] */
+const close = (a, b, eps = 1e-6) => assert.ok(Math.abs(Number(a) - b) < eps, `${a} is not ${b}`);
 const payg = {
   id: 1,
   name: 'Pay as you go',
@@ -47,8 +48,8 @@ test('bill charges the base fee plus overage past the included units', () => {
 });
 
 test('cheapest picks the lowest bill and switchPoint finds where plans cross', () => {
-  assert.equal(cheapest([payg, pro], 500).p.name, 'Pay as you go'); // US$50 vs US$99
-  assert.equal(cheapest([payg, pro], 1500).p.name, 'Pro'); // US$150 vs US$99
+  assert.equal(cheapest([payg, pro], 500)?.p.name, 'Pay as you go'); // US$50 vs US$99
+  assert.equal(cheapest([payg, pro], 1500)?.p.name, 'Pro'); // US$150 vs US$99
   const starter = { ...pro, base_fee: 49.95, included: 1000 };
   assert.equal(switchPoint(payg, starter), 500); // US$49.95 buys 499.5 units at US$0.10
   assert.equal(switchPoint(starter, payg), 0);
@@ -83,7 +84,16 @@ test('actuals bill usage by month and work out net revenue retention', () => {
 });
 
 test('project keeps cash in step with monthly net and reports unit economics', () => {
-  const plan = { ...pro, mix: 100, churn: 5, typical_units: 2000, cac: 400 };
+  /** @type {import('../lib/types.js').Plan} */
+  const plan = {
+    ...pro,
+    model_id: 1,
+    position: 0,
+    mix: 100,
+    churn: 5,
+    typical_units: 2000,
+    cac: 400,
+  };
   const r = project([plan], {
     new_per_month: 10,
     growth: 0,

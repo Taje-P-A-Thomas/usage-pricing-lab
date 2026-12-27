@@ -7,6 +7,7 @@ const UPSERT =
   'CONFLICT (customer_id, month) DO UPDATE SET units = EXCLUDED.units RETURNING id, ' +
   "customer_id, to_char(month, 'YYYY-MM') AS month, units";
 export const POST = handler(db, async ({ user, body }) => {
+  /** @type {Record<string, unknown>[]} */
   const list = Array.isArray(body.rows) ? body.rows : [body];
   if (!list.length) throw fail(400, 'Nothing to save.');
   if (list.length > 5000) throw fail(400, 'Send up to 5,000 rows at a time.');

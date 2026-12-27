@@ -4,6 +4,7 @@ import { db } from '@/lib/db';
 import { APP } from '@/lib/app';
 import { logout, resetDemo } from '../actions';
 export const dynamic = 'force-dynamic';
+/** @param {import('@pillar/core/meta').LayoutProps} props */
 export default async function Layout({ children }) {
   const user = await requireUser(db);
   return (

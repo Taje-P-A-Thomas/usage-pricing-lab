@@ -1,10 +1,21 @@
 'use client';
 import { useActionState, useState } from 'react';
 
+/**
+ * @param {{ app: import('./meta.js').AppInfo,
+ *   actions: Pick<import('./auth.js').AuthActions, 'login' | 'signup' | 'demo'>,
+ *   initialMode?: 'login' | 'signup', features?: string[] }} props
+ */
 export default function LoginPage({ app, actions, initialMode = 'login', features = [] }) {
   const [mode, setMode] = useState(initialMode);
-  const [lState, login, lPending] = useActionState(actions.login, null);
-  const [sState, signup, sPending] = useActionState(actions.signup, null);
+  const [lState, login, lPending] = useActionState(
+    actions.login,
+    /** @type {import('./auth.js').AuthState} */ (null),
+  );
+  const [sState, signup, sPending] = useActionState(
+    actions.signup,
+    /** @type {import('./auth.js').AuthState} */ (null),
+  );
   return (
     <div className="auth">
       <div className="auth-side">

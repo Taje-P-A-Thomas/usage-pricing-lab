@@ -19,6 +19,7 @@ export function LoadingView() {
     </div>
   );
 }
+/** @param {{ error?: Error & { digest?: string }, reset: () => void }} props */
 export function ErrorView({ error, reset }) {
   return (
     <div className="card state-card" role="alert">

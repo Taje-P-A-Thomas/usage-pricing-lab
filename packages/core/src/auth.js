@@ -5,9 +5,27 @@ import { randomBytes } from 'node:crypto';
 import { hashPassword } from './password.js';
 import { checkSignIn, clientIp } from './login-limit.js';
 
+/** @typedef {import('./db.js').Db} Db */
+/**
+ * The signed-in person.
+ * @typedef {{ id: number, email: string, name: string, is_demo: boolean }} User
+ */
+/** What a sign-in or sign-up form shows after it is sent: nothing yet, or what went wrong. */
+/** @typedef {{ error: string } | null | undefined} AuthState */
+/**
+ * @typedef {object} AuthActions
+ * @property {(prev: AuthState, fd: FormData) => Promise<AuthState>} login
+ * @property {(prev: AuthState, fd: FormData) => Promise<AuthState>} signup
+ * @property {() => Promise<void>} demo
+ * @property {() => Promise<void>} logout
+ * @property {() => Promise<void>} resetDemo
+ */
+
 const DAYS = 30;
+/** @param {Db} db */
 const cname = (db) => `${db.app}_sid`;
 
+/** @param {Db} db @returns {Promise<User | null>} */
 export async function getUser(db) {
   const sid = (await cookies()).get(cname(db))?.value;
   if (!sid) return null;
@@ -22,11 +40,13 @@ export async function getUser(db) {
   if (u) delete u.demo_stale;
   return u;
 }
+/** The signed-in person, or a redirect to the sign-in page. @param {Db} db @returns {Promise<User>} */
 export async function requireUser(db) {
   const u = await getUser(db);
   if (!u) redirect('/login');
   return u;
 }
+/** @param {Db} db @param {number} userId */
 async function startSession(db, userId) {
   const sid = randomBytes(32).toString('hex');
   if (Math.random() < 0.05) await db.q(`DELETE FROM ${db.T.sessions} WHERE expires_at < now()`);
@@ -42,11 +62,13 @@ async function startSession(db, userId) {
     secure: process.env.NODE_ENV === 'production',
   });
 }
+/** @param {unknown} s @param {number} [n] */
 const clean = (s, n = 200) =>
   String(s || '')
     .trim()
     .slice(0, n);
 
+/** @param {Db} db @returns {AuthActions} */
 export function makeAuthActions(db) {
   return {
     async login(_prev, fd) {
@@ -55,7 +77,7 @@ export function makeAuthActions(db) {
       // Failed tries are limited per email and per IP address (see login-limit.js).
       const ip = clientIp(await headers());
       const r = await checkSignIn(db, { email, password, ip });
-      if ('error' in r) return { error: r.error };
+      if (r.error !== undefined) return { error: r.error };
       await startSession(db, r.userId);
       redirect('/');
     },
@@ -70,6 +92,7 @@ export function makeAuthActions(db) {
         return { error: 'An account with that email already exists. Sign in instead.' };
       const hash = await hashPassword(pw);
       const id = await db.tx(async (c) => {
+        /** @type {{ rows: { id: number }[] }} */
         const r = await c.query(
           `INSERT INTO ${db.T.users} (email, name, pass_hash) VALUES ($1, $2, $3) RETURNING id`,
           [email, name, hash],
@@ -109,6 +132,7 @@ export function makeAuthActions(db) {
 }
 
 // For route handlers: returns the user or a 401 JSON response.
+/** @param {Db} db @returns {Promise<[User, null] | [null, Response]>} */
 export async function apiUser(db) {
   const u = await getUser(db);
   if (!u) return [null, Response.json({ error: 'Sign in first.' }, { status: 401 })];
