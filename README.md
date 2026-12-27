@@ -89,3 +89,7 @@ packages/core/    shared core: sign-in, database helper, charts, formatting and 
 ```
 
 `packages/core` is the same small library all ten of my data and venture apps use, copied in so this repo stands alone.
+
+## Licence
+
+All rights reserved. Copyright (c) 2026 Tajé Pierre André Thomas. The code is published so people can read it; copying, modifying, distributing or using it needs his written permission. See [LICENSE](LICENSE).
