@@ -2,6 +2,40 @@
 // Uses DATABASE_URL (on Vercel with Neon, use Neon's pooled connection string). POSTGRES_URL also works,
 // since some Vercel database integrations set that name instead.
 import pg from 'pg';
+import { LOGIN_ATTEMPTS_SCHEMA } from './login-limit.js';
+
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
+
+/**
+ * Connection settings for a database URL.
+ * - A local database (localhost / 127.0.0.1, as in tests and CI) connects without TLS.
+ * - `sslmode=disable` in the URL also connects without TLS, for a private database you trust.
+ * - Anything else (Neon and other hosted Postgres) uses TLS with the server's certificate checked,
+ *   so nobody in between can pose as the database. Neon's certificates are publicly trusted, so no
+ *   extra certificate file is needed. The sslmode in the URL is taken out, because pg would otherwise
+ *   let it replace these settings.
+ * @param {string} url
+ * @returns {{ connectionString: string, ssl: false | { rejectUnauthorized: true } }}
+ */
+export function poolConfig(url) {
+  /** @type {URL | null} */
+  let parsed = null;
+  try {
+    parsed = new URL(url);
+  } catch {
+    // Not a URL (for example a key=value string): leave it to pg as written.
+  }
+  const mode = parsed ? parsed.searchParams.get('sslmode') : null;
+  const local = parsed
+    ? LOCAL_HOSTS.has(parsed.hostname)
+    : /@(localhost|127\.0\.0\.1)[:/]/.test(url);
+  if (local || mode === 'disable') return { connectionString: url, ssl: false };
+  if (parsed && mode !== null) {
+    parsed.searchParams.delete('sslmode');
+    return { connectionString: parsed.toString(), ssl: { rejectUnauthorized: true } };
+  }
+  return { connectionString: url, ssl: { rejectUnauthorized: true } };
+}
 
 const coreSchema = (p) => `
 CREATE TABLE IF NOT EXISTS ${p}users (
@@ -18,20 +52,22 @@ CREATE TABLE IF NOT EXISTS ${p}sessions (
   expires_at  TIMESTAMPTZ NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ${p}sessions_user_idx ON ${p}sessions(user_id);
-`;
+${LOGIN_ATTEMPTS_SCHEMA(p)}`;
 
 export function createDb({ app, prefix, schema, seedUser }) {
   // Every table is prefixed, so all apps can share one database if needed.
-  const T = { users: `${prefix}users`, sessions: `${prefix}sessions` };
+  const T = {
+    users: `${prefix}users`,
+    sessions: `${prefix}sessions`,
+    attempts: `${prefix}login_attempts`,
+  };
   const g = globalThis;
   const key = `__pillar_${app}`;
   if (g[key]) return g[key];
   const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
-  const local = url && /@(localhost|127\.0\.0\.1)[:/]/.test(url);
   const pool = url
     ? new pg.Pool({
-        connectionString: url,
-        ssl: local ? false : { rejectUnauthorized: false },
+        ...poolConfig(url),
         // Serverless: each function instance keeps only a few connections and lets idle ones go, and the first
         // query after Neon has scaled to zero can take a few seconds while the database wakes.
         max: 3,
@@ -119,10 +155,22 @@ export function createDb({ app, prefix, schema, seedUser }) {
   }
   const ready = () => (readyP ||= init());
 
+  /**
+   * Runs a query once the tables are ready.
+   * @param {string} text
+   * @param {any[]} [params]
+   * @returns {Promise<any[]>} the rows
+   */
   async function q(text, params = []) {
     await ready();
     return (await pool.query(text, params)).rows;
   }
+  /**
+   * Like q(), for one row.
+   * @param {string} text
+   * @param {any[]} [params]
+   * @returns {Promise<any>} the first row, or null
+   */
   async function one(text, params = []) {
     return (await q(text, params))[0] || null;
   }

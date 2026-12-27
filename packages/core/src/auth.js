@@ -1,8 +1,9 @@
 // Server-side session handling: httpOnly cookie + sessions table.
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { randomBytes } from 'node:crypto';
-import { hashPassword, verifyPassword } from './password.js';
+import { hashPassword } from './password.js';
+import { checkSignIn, clientIp } from './login-limit.js';
 
 const DAYS = 30;
 const cname = (db) => `${db.app}_sid`;
@@ -50,14 +51,12 @@ export function makeAuthActions(db) {
   return {
     async login(_prev, fd) {
       const email = clean(fd.get('email')).toLowerCase();
-      const pw = String(fd.get('password') || '');
-      const u = await db.one(
-        `SELECT id, pass_hash FROM ${db.T.users} WHERE email = $1 AND NOT is_demo`,
-        [email],
-      );
-      if (!u || !(await verifyPassword(pw, u.pass_hash)))
-        return { error: 'That email and password do not match an account.' };
-      await startSession(db, u.id);
+      const password = String(fd.get('password') || '');
+      // Failed tries are limited per email and per IP address (see login-limit.js).
+      const ip = clientIp(await headers());
+      const r = await checkSignIn(db, { email, password, ip });
+      if ('error' in r) return { error: r.error };
+      await startSession(db, r.userId);
       redirect('/');
     },
     async signup(_prev, fd) {
