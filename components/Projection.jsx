@@ -209,7 +209,9 @@ export default function Projection({ data }) {
           title="Projection"
           sub={
             P.now
-              ? `Starts from your ${F.n(P.now.customers)} paying customers in ${monthLabel(B.month)} (${usd(P.now.rev)} MRR${model?.is_live ? '' : ", repriced onto this list's cheapest plan for each"}), then adds new customers each month.`
+              ? `Starts from your ${F.n(P.now.customers)} paying customers in ${monthLabel(B.month)} ` +
+                `(${usd(P.now.rev)} MRR${model?.is_live ? '' : ", repriced onto this list's cheapest plan for each"}), ` +
+                `then adds new customers each month.`
               : 'No usage logged yet, so this starts from zero customers.'
           }
         >

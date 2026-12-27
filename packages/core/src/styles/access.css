@@ -1,0 +1,171 @@
+/* Accessibility and ease of use, loading states and narrow-screen layouts. Part of the shared styles (see ../styles.css). */
+/* v3: accessibility and ease of use */
+:root {
+  --ink-3: #5e677b;
+  --ok: #15803d;
+  --warn: #b45309;
+  --bad: #c81e1e;
+}
+.skip {
+  position: absolute;
+  left: 12px;
+  top: -60px;
+  z-index: 100;
+  background: #0b1020;
+  color: #fff;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: top 0.15s;
+}
+.skip:focus {
+  top: 12px;
+}
+:where(
+  a,
+  button,
+  [role='tab'],
+  summary,
+  input[type='checkbox'],
+  input[type='radio'],
+  input[type='range']
+):focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--brand) 70%, #fff);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+.shell :where(a, button):focus-visible {
+  outline-color: #fff;
+}
+main:focus {
+  outline: none;
+}
+.phead .btn.ghost,
+.phead .btn:not(.p) {
+  background: rgba(255, 255, 255, 0.75);
+  border-color: color-mix(in srgb, var(--brand) 22%, var(--line));
+  color: var(--ink);
+  backdrop-filter: blur(6px);
+}
+.phead .btn.ghost:hover,
+.phead .btn:not(.p):hover {
+  background: #fff;
+}
+.err {
+  color: var(--bad);
+  font-weight: 600;
+}
+@media (max-width: 620px) {
+  .btn {
+    min-height: 40px;
+  }
+  .btn.sm {
+    min-height: 36px;
+    padding: 7px 12px;
+  }
+  .shell-nav a {
+    padding: 12px 10px;
+  }
+  .seg button {
+    min-height: 38px;
+  }
+}
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+  .btn,
+  .btn.sm,
+  .seg button,
+  .tabs button,
+  .shell-burger,
+  select,
+  input:not([type='checkbox']):not([type='radio']):not([type='range']) {
+    min-height: 44px;
+  }
+  .btn.sm {
+    min-width: 44px;
+  }
+  input[type='range'] {
+    min-height: 32px;
+  }
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.skel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  animation: skel-in 0.2s ease 0.3s both;
+}
+@keyframes skel-in {
+  from {
+    opacity: 0;
+  }
+} /* shown only if loading takes longer than .3s, so fast pages never flash a placeholder */
+.skel-b {
+  border-radius: var(--r);
+  background: linear-gradient(90deg, #eceef4 25%, #f6f7fb 50%, #eceef4 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.2s linear infinite;
+}
+.skel-head {
+  height: 104px;
+}
+.skel-kpi {
+  height: 108px;
+}
+.skel-card {
+  height: 300px;
+}
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+.state-card {
+  max-width: 560px;
+  margin: 40px auto;
+  text-align: center;
+  padding: 32px 28px;
+}
+.state-card h1 {
+  font-size: 24px;
+  margin-bottom: 6px;
+}
+/* v4: two-column screens stack to one column on narrow screens */
+.split {
+  grid-template-columns: minmax(0, 1fr) 320px;
+}
+.split-l {
+  grid-template-columns: 300px minmax(0, 1fr);
+}
+@media (max-width: 900px) {
+  .split,
+  .split-l {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .split .sticky,
+  .split-l .sticky {
+    position: static;
+  }
+}
+.seg {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.tabs {
+  max-width: 100%;
+}

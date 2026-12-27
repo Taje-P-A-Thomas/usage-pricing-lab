@@ -83,14 +83,20 @@ export const Chart = {
     if (y0 < 0)
       g += `<line x1="${P.l}" x2="${W - P.r}" y1="${Y(0)}" y2="${Y(0)}" stroke="#9aa3b5" stroke-width="1"/>`;
     (o.refLines || []).forEach((r) => {
-      g += `<line x1="${P.l}" x2="${W - P.r}" y1="${Y(r.v)}" y2="${Y(r.v)}" stroke="${r.color || '#dc2626'}" stroke-dasharray="5 4" stroke-width="1.5"/><text class="ax" x="${W - P.r}" y="${Y(r.v) - 5}" text-anchor="end" style="fill:${r.color || '#dc2626'}">${esc(r.label || '')}</text>`;
+      g +=
+        `<line x1="${P.l}" x2="${W - P.r}" y1="${Y(r.v)}" y2="${Y(r.v)}" stroke="${r.color || '#dc2626'}" ` +
+        `stroke-dasharray="5 4" stroke-width="1.5"/><text class="ax" x="${W - P.r}" y="${Y(r.v) - 5}" ` +
+        `text-anchor="end" style="fill:${r.color || '#dc2626'}">${esc(r.label || '')}</text>`;
     });
     S.forEach((s) => {
       const pts = s.data.map((v, i) => [X(i), Y(v)]);
       if (s.area) {
         g += `<path class="ar" d="M${pts.map((p) => p.join(',')).join('L')}L${X(n - 1)},${Y(Math.max(y0, 0))}L${X(0)},${Y(Math.max(y0, 0))}Z" fill="${s.color}" opacity=".12"/>`;
       }
-      g += `<path ${s.dash ? '' : 'class="ln" pathLength="3000"'} d="M${pts.map((p) => p.join(',')).join('L')}" fill="none" stroke="${s.color}" stroke-width="${s.w || 2.5}" ${s.dash ? 'stroke-dasharray="6 5"' : ''} stroke-linejoin="round" stroke-linecap="round"/>`;
+      g +=
+        `<path ${s.dash ? '' : 'class="ln" pathLength="3000"'} d="M${pts.map((p) => p.join(',')).join('L')}" ` +
+        `fill="none" stroke="${s.color}" stroke-width="${s.w || 2.5}" ${s.dash ? 'stroke-dasharray="6 5"' : ''} ` +
+        `stroke-linejoin="round" stroke-linecap="round"/>`;
       if (n <= 40)
         pts.forEach((p, i) => {
           g += `<circle cx="${p[0]}" cy="${p[1]}" r="${n > 20 ? 2 : 3}" fill="${s.color}"><title>${esc(s.name + ' · ' + o.labels[i] + ': ' + yf(s.data[i]))}</title></circle>`;
@@ -134,10 +140,14 @@ export const Chart = {
         const v = s.data[i];
         const c = o.colors && !o.stacks ? o.colors[i] : s.color;
         if (v >= 0) {
-          g += `<rect class="bar-r" style="animation-delay:${(i * 0.04).toFixed(2)}s" x="${x}" y="${Y(up + v)}" width="${w}" height="${Math.max(0, Y(up) - Y(up + v))}" rx="3" fill="${c}"><title>${esc((s.name ? s.name + ' · ' : '') + tl + ': ' + yf(v))}</title></rect>`;
+          g +=
+            `<rect class="bar-r" style="animation-delay:${(i * 0.04).toFixed(2)}s" x="${x}" y="${Y(up + v)}" ` +
+            `width="${w}" height="${Math.max(0, Y(up) - Y(up + v))}" rx="3" fill="${c}"><title>${esc((s.name ? s.name + ' · ' : '') + tl + ': ' + yf(v))}</title></rect>`;
           up += v;
         } else {
-          g += `<rect x="${x}" y="${Y(dn)}" width="${w}" height="${Math.max(0, Y(dn + v) - Y(dn))}" rx="3" fill="${c}"><title>${esc((s.name ? s.name + ' · ' : '') + tl + ': ' + yf(v))}</title></rect>`;
+          g +=
+            `<rect x="${x}" y="${Y(dn)}" width="${w}" height="${Math.max(0, Y(dn + v) - Y(dn))}" ` +
+            `rx="3" fill="${c}"><title>${esc((s.name ? s.name + ' · ' : '') + tl + ': ' + yf(v))}</title></rect>`;
           dn += v;
         }
       });
@@ -176,7 +186,9 @@ export const Chart = {
       st.forEach((s) => {
         const w = X(Math.max(0, s.data[i]));
         const c = o.colors && !o.stacks ? o.colors[i] : s.color;
-        g += `<rect class="hbar-r" style="animation-delay:${(i * 0.05).toFixed(2)}s" x="${x}" y="${y + 6}" width="${w}" height="${rh - 14}" rx="4" fill="${c}"><title>${esc((s.name ? s.name + ' · ' : '') + l + ': ' + xf(s.data[i]))}</title></rect>`;
+        g +=
+          `<rect class="hbar-r" style="animation-delay:${(i * 0.05).toFixed(2)}s" x="${x}" ` +
+          `y="${y + 6}" width="${w}" height="${rh - 14}" rx="4" fill="${c}"><title>${esc((s.name ? s.name + ' · ' : '') + l + ': ' + xf(s.data[i]))}</title></rect>`;
         x += w;
       });
       g += `<text class="ax" x="${x + 6}" y="${y + rh / 2 + 1}" style="fill:var(--ink);font-weight:600;font-size:12px">${esc(o.valFmt ? o.valFmt(i) : xf(tot[i]))}</text>`;
@@ -207,10 +219,24 @@ export const Chart = {
         [x2, y2] = p(R, a2),
         [x3, y3] = p(r, a2),
         [x4, y4] = p(r, a);
-      g += `<path class="dn" style="animation-delay:${(i * 0.06).toFixed(2)}s" d="M${x1},${y1}A${R},${R} 0 ${L} 1 ${x2},${y2}L${x3},${y3}A${r},${r} 0 ${L} 0 ${x4},${y4}Z" fill="${o.colors[i]}"><title>${esc(o.labels[i] + ': ' + F.p(v / tot))}</title></path>`;
+      g +=
+        `<path class="dn" style="animation-delay:${(i * 0.06).toFixed(2)}s" d="M${x1},${y1}A${R},${R} ` +
+        `0 ${L} 1 ${x2},${y2}L${x3},${y3}A${r},${r} 0 ${L} 0 ${x4},${y4}Z" fill="${o.colors[i]}"><title>${esc(o.labels[i] + ': ' + F.p(v / tot))}</title></path>`;
       a += da;
     });
-    g += `<text x="${c}" y="${c - 2}" text-anchor="middle" style="font-size:${S / 9}px;font-weight:700;fill:var(--ink)">${esc(o.center || '')}</text><text x="${c}" y="${c + S / 13}" text-anchor="middle" style="font-size:${S / 18}px;fill:var(--ink-3)">${esc(o.centerSub || '')}</text>`;
-    return `<div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap"><svg viewBox="0 0 ${S} ${S}" style="width:${S}px;max-width:100%">${g}</svg><div class="legend" style="flex-direction:column;gap:6px">${o.labels.map((l, i) => `<span><i style="background:${o.colors[i]}"></i>${esc(l)} · <b>${esc(o.fmt ? o.fmt(o.values[i]) : F.p(o.values[i] / tot))}</b></span>`).join('')}</div></div>`;
+    g +=
+      `<text x="${c}" y="${c - 2}" text-anchor="middle" style="font-size:${S / 9}px;font-weight:700;fill:var(--ink)">${esc(o.center || '')}</text><text ` +
+      `x="${c}" y="${c + S / 13}" text-anchor="middle" style="font-size:${S / 18}px;fill:var(--ink-3)">${esc(o.centerSub || '')}</text>`;
+    const legend = o.labels
+      .map((l, i) => {
+        const v = esc(o.fmt ? o.fmt(o.values[i]) : F.p(o.values[i] / tot));
+        return `<span><i style="background:${o.colors[i]}"></i>${esc(l)} · <b>${v}</b></span>`;
+      })
+      .join('');
+    return (
+      '<div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap">' +
+      `<svg viewBox="0 0 ${S} ${S}" style="width:${S}px;max-width:100%">${g}</svg>` +
+      `<div class="legend" style="flex-direction:column;gap:6px">${legend}</div></div>`
+    );
   },
 };

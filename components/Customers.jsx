@@ -5,6 +5,7 @@ import { PageHead, Card, Chart, Modal, Empty } from '@pillar/core/ui';
 import { api, F, toCSV, download, signed } from '@pillar/core/fmt';
 import { bill, cheapest } from '@/lib/pricing';
 import { usd, units, pct, monthLabel, livePlans } from './util';
+import { UsageTable } from './UsageTable';
 
 const blank = (lastFull) => ({
   name: '',
@@ -441,39 +442,7 @@ export default function Customers({ data }) {
               <button className="btn">Save month</button>
             </form>
             {err && <div className="err">{err}</div>}
-            <div className="tbl-wrap" style={{ maxHeight: 240 }}>
-              <table>
-                <thead>
-                  <tr>
-                    <th>Month</th>
-                    <th>Units</th>
-                    <th>Bill</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {ous
-                    .slice()
-                    .reverse()
-                    .map((u) => (
-                      <tr key={u.id}>
-                        <td>{monthLabel(u.month)}</td>
-                        <td>{units(u.units)}</td>
-                        <td>{op ? usd(bill(op, u.units).total, 2) : '—'}</td>
-                        <td>
-                          <button
-                            className="btn sm ghost"
-                            onClick={() => delUsage(u.id)}
-                            aria-label="Delete month"
-                          >
-                            ✕
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
-            </div>
+            <UsageTable usage={ous} plan={op} onDelete={delUsage} />
           </div>
         )}
       </Modal>

@@ -3,7 +3,9 @@ import { db, plain } from '@/lib/db';
 import { month } from '@/lib/fields';
 export const dynamic = 'force-dynamic';
 const UPSERT =
-  "INSERT INTO ue_usage (user_id, customer_id, month, units) VALUES ($1,$2,$3,$4) ON CONFLICT (customer_id, month) DO UPDATE SET units = EXCLUDED.units RETURNING id, customer_id, to_char(month, 'YYYY-MM') AS month, units";
+  'INSERT INTO ue_usage (user_id, customer_id, month, units) VALUES ($1,$2,$3,$4) ON ' +
+  'CONFLICT (customer_id, month) DO UPDATE SET units = EXCLUDED.units RETURNING id, ' +
+  "customer_id, to_char(month, 'YYYY-MM') AS month, units";
 export const POST = handler(db, async ({ user, body }) => {
   const list = Array.isArray(body.rows) ? body.rows : [body];
   if (!list.length) throw fail(400, 'Nothing to save.');

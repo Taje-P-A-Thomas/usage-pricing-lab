@@ -12,7 +12,9 @@ export const POST = handler(db, async ({ user, body }) => {
   return {
     plan: plain(
       await db.one(
-        'INSERT INTO ue_plans (user_id, model_id, name, base_fee, included, overage, unit_cost, serve_cost, mix, churn, typical_units, position, cac) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *',
+        'INSERT INTO ue_plans (user_id, model_id, name, base_fee, included, overage, unit_cost, ' +
+          'serve_cost, mix, churn, typical_units, position, cac) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ' +
+          'RETURNING *',
         [
           user.id,
           mid,
