@@ -46,6 +46,21 @@ export const article = (num) => {
 // Newer browsers print September as "Sept" in British-style dates; use "Sep" like every other month.
 /** @param {string} s @returns {string} */
 export const noSept = (s) => String(s).replace(/\bSept\b/g, 'Sep');
+/**
+ * How dates and times read: a locale tag (undefined means the browser's own) and a time zone.
+ * @typedef {{ tag: string | undefined, zone: string }} DateFormat
+ */
+/**
+ * The apps' home format, used on the server and for the first render in the browser so the two
+ * match. After hydration, useDateFormat() (in ./date-format.jsx) switches to the visitor's own.
+ * @type {DateFormat}
+ */
+export const HOME_FORMAT = { tag: 'en-GB', zone: 'America/Jamaica' };
+/** @param {string | number | Date} v @param {Date} date */
+const isPlainDay = (v, date) =>
+  typeof v === 'string'
+    ? /^\d{4}-\d{2}-\d{2}$/.test(v)
+    : !isNaN(date.getTime()) && date.getTime() % 864e5 === 0;
 /** Number, money, percent and date formatters. */
 export const F = {
   /** @param {NumLike} v @param {number} [d] @returns {string} */
@@ -74,26 +89,33 @@ export const F = {
   },
   /** @param {NumLike} v @param {number} [d] @returns {string} */
   p: (v, d = 1) => (isFinite(Number(v)) ? r0(Number(v) * 100, d).toFixed(d) : '0') + '%',
-  /** @param {string | number | Date | null | undefined} v @returns {string} */
-  d: (v) =>
+  /**
+   * A calendar date. Plain dates (YYYY-MM-DD, or midnight UTC as Postgres DATE columns arrive) keep
+   * their day everywhere; timestamps read on the given clock.
+   * @param {string | number | Date | null | undefined} v @param {DateFormat} [f] @returns {string}
+   */
+  d: (v, f = HOME_FORMAT) => {
+    if (!v) return '';
+    const date = new Date(v);
+    return noSept(
+      date.toLocaleDateString(f.tag, {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        timeZone: isPlainDay(v, date) ? 'UTC' : f.zone,
+      }),
+    );
+  },
+  /** A date and time on the given clock. @param {string | number | Date | null | undefined} v @param {DateFormat} [f] @returns {string} */
+  dt: (v, f = HOME_FORMAT) =>
     v
       ? noSept(
-          new Date(v).toLocaleDateString('en-GB', {
-            day: 'numeric',
-            month: 'short',
-            year: 'numeric',
-          }),
-        )
-      : '',
-  /** @param {string | number | Date | null | undefined} v @returns {string} */
-  dt: (v) =>
-    v
-      ? noSept(
-          new Date(v).toLocaleString('en-GB', {
+          new Date(v).toLocaleString(f.tag, {
             day: 'numeric',
             month: 'short',
             hour: '2-digit',
             minute: '2-digit',
+            timeZone: f.zone,
           }),
         )
       : '',

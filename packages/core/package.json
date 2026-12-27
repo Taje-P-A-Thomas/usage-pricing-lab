@@ -15,7 +15,8 @@
     "./route": "./src/route.js",
     "./meta": "./src/meta.js",
     "./og": "./src/og.jsx",
-    "./states": "./src/states.jsx"
+    "./states": "./src/states.jsx",
+    "./date-format": "./src/date-format.jsx"
   },
   "dependencies": {
     "pg": "^8.23.1"
