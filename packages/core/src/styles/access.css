@@ -2,9 +2,6 @@
 /* v3: accessibility and ease of use */
 :root {
   --ink-3: #5e677b;
-  --ok: #15803d;
-  --warn: #b45309;
-  --bad: #c81e1e;
 }
 .skip {
   position: absolute;

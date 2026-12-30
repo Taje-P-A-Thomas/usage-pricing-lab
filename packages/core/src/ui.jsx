@@ -40,7 +40,7 @@ export function AppShell({ app, user, nav = [], logout, resetDemo, children }) {
             {open ? '✕' : '☰'}
           </button>
           <nav id="shell-nav" aria-label="Main" className={'shell-nav' + (open ? ' open' : '')}>
-            {nav.map((n) => {
+            {[...nav, ...(user?.access ? [{ href: '/admin', label: 'Owner' }] : [])].map((n) => {
               const on =
                 n.href === '/'
                   ? path === '/' || (n.match || []).some((m) => path.startsWith(m))
@@ -59,7 +59,15 @@ export function AppShell({ app, user, nav = [], logout, resetDemo, children }) {
             })}
             {user && (
               <form action={logout} className="shell-user">
-                <span title={user.email}>{user.is_demo ? 'Demo account' : user.name}</span>
+                <Link
+                  href="/account"
+                  title={`Your account (${user.email})`}
+                  className={path.startsWith('/account') ? 'on' : ''}
+                  aria-current={path.startsWith('/account') ? 'page' : undefined}
+                  onClick={() => setOpen(false)}
+                >
+                  {user.is_demo ? 'Demo account' : user.name}
+                </Link>
                 <button className="btn sm ghost">Sign out</button>
               </form>
             )}

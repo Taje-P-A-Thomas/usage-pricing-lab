@@ -16,7 +16,15 @@
     "./meta": "./src/meta.js",
     "./og": "./src/og.jsx",
     "./states": "./src/states.jsx",
-    "./date-format": "./src/date-format.jsx"
+    "./date-format": "./src/date-format.jsx",
+    "./access": "./src/access.js",
+    "./activity": "./src/activity.js",
+    "./admin": "./src/admin.js",
+    "./admin-view": "./src/admin-view.jsx",
+    "./account": "./src/account.js",
+    "./account-view": "./src/account-view.jsx",
+    "./action-form": "./src/action-form.jsx",
+    "./schema": "./src/schema.js"
   },
   "dependencies": {
     "pg": "^8.23.1"

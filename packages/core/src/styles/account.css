@@ -1,0 +1,116 @@
+/* The account and owner pages. Part of the shared styles (see ../styles.css). */
+.shell-user a {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.act-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.act-form input:not([type='hidden']) {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.act-form label {
+  flex-basis: 100%;
+  font-size: 13px;
+  font-weight: 600;
+}
+.act-msg:empty {
+  display: none;
+}
+.act-msg {
+  font-size: 13px;
+}
+td .act-form {
+  flex-wrap: nowrap;
+}
+td .act-form select {
+  min-width: 100px;
+}
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 16px;
+  margin: 0 0 14px;
+  font-size: 14px;
+}
+.facts dt {
+  color: var(--ink-3);
+}
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.health,
+.feed,
+.dl-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.health li,
+.feed li,
+.dl-list li {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 9px 0;
+  font-size: 14px;
+}
+.health li + li,
+.feed li + li,
+.dl-list li + li {
+  border-top: 1px solid var(--line);
+}
+.health .tag {
+  flex: none;
+  min-width: 78px;
+  text-align: center;
+}
+.dl-list li {
+  justify-content: space-between;
+  align-items: center;
+}
+.feed-when {
+  flex: none;
+  min-width: 150px;
+  color: var(--ink-3);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.pager {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 12px;
+}
+.danger-zone {
+  border-color: color-mix(in srgb, var(--bad) 30%, var(--line));
+}
+@media (max-width: 620px) {
+  .feed li {
+    flex-direction: column;
+    gap: 2px;
+  }
+}
+.auth-notice {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.auth-notice.ok {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.auth-notice.warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}

@@ -1,5 +1,7 @@
-// Route handler wrapper: auth, JSON body, error handling, basic CSRF guard.
-import { apiUser } from './auth.js';
+// Route handler wrapper: auth, JSON body, error handling, basic CSRF guard, and a line in the
+// activity log for every change a signed-in person makes.
+import { apiUser, DB_DOWN } from './auth.js';
+import { describeChange, logActivity } from './activity.js';
 
 /** An error whose message is safe to show, with its HTTP status. @param {number} status @param {string} message */
 export const fail = (status, message) => Object.assign(new Error(message), { status });
@@ -54,17 +56,38 @@ export function handler(db, fn, { auth = true } = {}) {
         body,
         url: new URL(req.url),
       });
-      return r instanceof Response ? r : Response.json(r ?? { ok: true });
+      const res = r instanceof Response ? r : Response.json(r ?? { ok: true });
+      if (write && user && res.status < 400) {
+        const { action, detail } = describeChange(req.method, new URL(req.url).pathname);
+        await logActivity(db, user.id, action, detail);
+      }
+      return res;
     } catch (err) {
-      const e = /** @type {Error & { status?: number }} */ (err);
+      const e = /** @type {Error & { status?: number, code?: string }} */ (err);
       if (!e.status) console.error(e);
+      // No database configured, or it can't be reached: say so plainly (503), so the page can too.
+      const down = !e.status && isDbDown(e);
       return Response.json(
-        { error: e.status ? e.message : 'Something went wrong on the server.' },
-        { status: e.status || 500 },
+        { error: e.status ? e.message : down ? DB_DOWN : 'Something went wrong on the server.' },
+        { status: e.status || (down ? 503 : 500) },
       );
     }
   };
 }
+/**
+ * Whether an error means the database is missing or unreachable (rather than a bug).
+ * @param {Error & { code?: string }} e
+ */
+export function isDbDown(e) {
+  return (
+    /No database configured/.test(e.message) ||
+    ['ECONNREFUSED', 'ENOTFOUND', 'ETIMEDOUT', 'ECONNRESET', '57P01', '57P03', '53300'].includes(
+      String(e.code),
+    ) ||
+    /timeout exceeded when trying to connect|Connection terminated/i.test(e.message)
+  );
+}
+
 // Coercion helpers for request bodies.
 /** @param {unknown} v @param {number} [n] @returns {string} */
 export const str = (v, n = 200) =>

@@ -1,0 +1,48 @@
+/* Colour psychology, shared by all ten apps (each app sets its own --brand in its layout).
+   - One primary call to action per screen, in the brand colour, solid with white text (AA 4.5:1
+     or more: tests/palette.test.mjs checks every app's brand).
+   - Green means done or confirmed, amber means pending or needs a look, red is kept for errors and
+     for buttons that delete. No brand colour sits close to any of the three.
+   - Secondary actions are calm neutrals: white with a grey border, or a quiet ghost button. */
+:root {
+  --ok: #15803d;
+  --ok-soft: #e8f7ee;
+  --warn: #b45309;
+  --warn-soft: #fff5e6;
+  --bad: #b91c1c;
+  --bad-soft: #fdecec;
+}
+/* The primary button keeps the brand's full strength top to bottom, so white text stays readable. */
+.btn.p {
+  background: linear-gradient(
+    180deg,
+    var(--brand),
+    color-mix(in srgb, var(--brand) 85%, var(--brand-2))
+  );
+  border-color: var(--brand-2);
+  color: #fff;
+}
+.btn.p:hover {
+  background: var(--brand-2);
+}
+/* Destructive buttons: red, and only for deleting or ending something. */
+.btn.danger {
+  background: var(--bad);
+  border-color: var(--bad);
+  color: #fff;
+}
+.btn.danger:hover {
+  background: #991b1b;
+  border-color: #991b1b;
+}
+.btn.danger:focus-visible {
+  outline-color: color-mix(in srgb, var(--bad) 60%, #fff);
+}
+.ok-msg {
+  color: var(--ok);
+  font-weight: 600;
+}
+.warn-msg {
+  color: var(--warn);
+  font-weight: 600;
+}

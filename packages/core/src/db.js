@@ -2,7 +2,7 @@
 // Uses DATABASE_URL (on Vercel with Neon, use Neon's pooled connection string). POSTGRES_URL also works,
 // since some Vercel database integrations set that name instead.
 import pg from 'pg';
-import { LOGIN_ATTEMPTS_SCHEMA } from './login-limit.js';
+import { coreSchema } from './schema.js';
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
 
@@ -37,53 +37,48 @@ export function poolConfig(url) {
   return { connectionString: url, ssl: { rejectUnauthorized: true } };
 }
 
-/** @param {string} p table prefix */
-const coreSchema = (p) => `
-CREATE TABLE IF NOT EXISTS ${p}users (
-  id          SERIAL PRIMARY KEY,
-  email       TEXT UNIQUE NOT NULL,
-  name        TEXT NOT NULL,
-  pass_hash   TEXT NOT NULL,
-  is_demo     BOOLEAN NOT NULL DEFAULT FALSE,
-  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE TABLE IF NOT EXISTS ${p}sessions (
-  id          TEXT PRIMARY KEY,
-  user_id     INT NOT NULL REFERENCES ${p}users(id) ON DELETE CASCADE,
-  expires_at  TIMESTAMPTZ NOT NULL
-);
-CREATE INDEX IF NOT EXISTS ${p}sessions_user_idx ON ${p}sessions(user_id);
-${LOGIN_ATTEMPTS_SCHEMA(p)}`;
-
 /** @typedef {import('pg').PoolClient} PgClient */
 /**
  * Fills a new account with sample records, inside the transaction that created it.
  * @typedef {(c: PgClient, userId: number, opt: { demo: boolean }) => Promise<void>} SeedUser
  */
 /**
+ * One of an app's tables that holds a person's own records, for "Download my data", the admin
+ * view's record counts and its data-health checks. A table without a user_id column names the
+ * owned table it hangs off (`via`), such as remediation actions under an assessment.
+ * @typedef {object} OwnedTable
+ * @property {string} key short name used in the export link, such as `orgs`
+ * @property {string} label what the account page calls it, such as `Organisations`
+ * @property {string} table the table, such as `dpa_orgs`
+ * @property {{ column: string, parent: string }} [via] the column that points at an owned parent table
+ * @property {string} [order] the column to sort a download by (default `id`)
+ */
+/**
  * An app's database: its table names, query helpers and the shared demo account.
  * Rows come back as pg returns them; each app's lib/db.js says what its queries return.
  * @typedef {object} Db
  * @property {string} app
- * @property {{ users: string, sessions: string, attempts: string }} T
+ * @property {{ users: string, sessions: string, attempts: string, activity: string }} T
  * @property {(text: string, params?: unknown[]) => Promise<any[]>} q runs a query once the tables are ready
  * @property {(text: string, params?: unknown[]) => Promise<any>} one the first row, or null
  * @property {<R>(fn: (c: PgClient) => Promise<R>) => Promise<R>} tx runs fn inside one transaction
  * @property {() => Promise<void>} ready
  * @property {SeedUser} seedUser
  * @property {() => Promise<number>} ensureDemo the demo account's id, rebuilt when a day old
+ * @property {OwnedTable[]} owned the tables that hold each person's own records
  */
 
 /**
- * @param {{ app: string, prefix: string, schema: string, seedUser: SeedUser }} opts
+ * @param {{ app: string, prefix: string, schema: string, seedUser: SeedUser, owned?: OwnedTable[] }} opts
  * @returns {Db}
  */
-export function createDb({ app, prefix, schema, seedUser }) {
+export function createDb({ app, prefix, schema, seedUser, owned = [] }) {
   // Every table is prefixed, so all apps can share one database if needed.
   const T = {
     users: `${prefix}users`,
     sessions: `${prefix}sessions`,
     attempts: `${prefix}login_attempts`,
+    activity: `${prefix}activity`,
   };
   const g = /** @type {typeof globalThis & Record<string, Db | undefined>} */ (globalThis);
   const key = `__pillar_${app}`;
@@ -225,7 +220,7 @@ export function createDb({ app, prefix, schema, seedUser }) {
     }
   }
   /** @type {Db} */
-  const db = { app, T, q, one, tx, ready, seedUser, ensureDemo };
+  const db = { app, T, q, one, tx, ready, seedUser, ensureDemo, owned };
   g[key] = db;
   return db;
 }

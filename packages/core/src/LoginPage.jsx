@@ -4,9 +4,10 @@ import { useActionState, useState } from 'react';
 /**
  * @param {{ app: import('./meta.js').AppInfo,
  *   actions: Pick<import('./auth.js').AuthActions, 'login' | 'signup' | 'demo'>,
- *   initialMode?: 'login' | 'signup', features?: string[] }} props
+ *   initialMode?: 'login' | 'signup', features?: string[],
+ *   notice?: { tone: 'ok' | 'warn', text: string } | null }} props
  */
-export default function LoginPage({ app, actions, initialMode = 'login', features = [] }) {
+export default function LoginPage({ app, actions, initialMode = 'login', features = [], notice }) {
   const [mode, setMode] = useState(initialMode);
   const [lState, login, lPending] = useActionState(
     actions.login,
@@ -40,6 +41,14 @@ export default function LoginPage({ app, actions, initialMode = 'login', feature
       </div>
       <main className="auth-main" id="main">
         <div className="card auth-card">
+          {notice && (
+            <p
+              className={'auth-notice ' + notice.tone}
+              role={notice.tone === 'warn' ? 'alert' : 'status'}
+            >
+              {notice.text}
+            </p>
+          )}
           <div className="seg" style={{ width: '100%', marginBottom: 16 }}>
             <button
               type="button"

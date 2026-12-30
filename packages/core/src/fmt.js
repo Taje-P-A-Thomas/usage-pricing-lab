@@ -183,13 +183,30 @@ export async function api(url, opts = {}) {
   const body = write ? JSON.stringify(opts.body ?? {}) : undefined;
   // Browsers cap keepalive bodies at 64 KB; a larger one is sent as a normal request.
   const keepalive = KEEP && (!body || body.length < 60000);
-  const r = await fetch(url, {
-    method,
-    headers: write ? { 'content-type': 'application/json' } : {},
-    body,
-    keepalive,
-  });
+  /** @type {Response} */
+  let r;
+  try {
+    r = await fetch(url, {
+      method,
+      headers: write ? { 'content-type': 'application/json' } : {},
+      body,
+      keepalive,
+      // A sleeping free-tier database can take a few seconds to wake; past this, give up clearly.
+      signal: AbortSignal.timeout(API_TIMEOUT_MS),
+    });
+  } catch (e) {
+    const name = /** @type {Error} */ (e).name;
+    throw new Error(
+      name === 'TimeoutError'
+        ? 'The server took too long to answer. Nothing was lost; try again.'
+        : (write ? 'Not saved: ' : '') +
+            "you seem to be offline or the server can't be reached. Try again in a moment.",
+    );
+  }
   const j = await r.json().catch(() => ({}));
+  if (r.status === 401) throw new Error('Your session has ended. Sign in again to carry on.');
   if (!r.ok) throw new Error(j.error || `Request failed (${r.status})`);
   return j;
 }
+/** How long api() waits for an answer. */
+export const API_TIMEOUT_MS = 25_000;
