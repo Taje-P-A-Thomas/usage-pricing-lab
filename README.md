@@ -8,7 +8,16 @@ Price a base-plus-usage SaaS product and see what it really earns: MRR, margin, 
 **Portfolio pillar:** Ventures & Strategy  
 **More of my work:** [all projects](https://github.com/Taje-P-A-Thomas?tab=repositories)
 
-![Screenshot](docs/screenshot.jpg)
+## Screenshots
+
+![Overview: MRR split into base fees and usage, margin, retention and CAC payback](docs/screenshots/overview.jpg)
+_Overview: MRR split into base fees and usage, margin, retention and CAC payback._
+
+![Pricing: plans with base fee, included units and overage, and where customers should switch](docs/screenshots/pricing.jpg)
+_Pricing: plans with base fee, included units and overage, and where customers should switch._
+
+![Your account: details, data download as JSON or CSV, and recent activity](docs/screenshots/account.jpg)
+_Your account: details, data download as JSON or CSV, and recent activity._
 
 ## The problem
 
