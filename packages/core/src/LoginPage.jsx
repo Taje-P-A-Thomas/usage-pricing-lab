@@ -1,5 +1,7 @@
 'use client';
 import { useActionState, useState } from 'react';
+import { useFormStatus } from 'react-dom';
+import { useHydrated } from './hydrated.js';
 
 /**
  * @param {{ app: import('./meta.js').AppInfo,
@@ -9,6 +11,8 @@ import { useActionState, useState } from 'react';
  */
 export default function LoginPage({ app, actions, initialMode = 'login', features = [], notice }) {
   const [mode, setMode] = useState(initialMode);
+  // Buttons wait for hydration: see useHydrated for the crash an early press caused.
+  const hydrated = useHydrated();
   const [lState, login, lPending] = useActionState(
     actions.login,
     /** @type {import('./auth.js').AuthState} */ (null),
@@ -93,7 +97,8 @@ export default function LoginPage({ app, actions, initialMode = 'login', feature
               <button
                 className="btn p"
                 style={{ width: '100%', marginTop: 16 }}
-                disabled={lPending}
+                disabled={lPending || !hydrated}
+                data-wait={!hydrated || undefined}
               >
                 {lPending ? 'Signing in…' : 'Sign in'}
               </button>
@@ -131,7 +136,8 @@ export default function LoginPage({ app, actions, initialMode = 'login', feature
               <button
                 className="btn p"
                 style={{ width: '100%', marginTop: 16 }}
-                disabled={sPending}
+                disabled={sPending || !hydrated}
+                data-wait={!hydrated || undefined}
               >
                 {sPending ? 'Creating…' : 'Create account'}
               </button>
@@ -141,9 +147,7 @@ export default function LoginPage({ app, actions, initialMode = 'login', feature
             <span>or</span>
           </div>
           <form action={actions.demo}>
-            <button className="btn demo-btn" style={{ width: '100%', padding: '12px 15px' }}>
-              Explore the demo account →
-            </button>
+            <DemoButton hydrated={hydrated} />
           </form>
           <p className="note" style={{ textAlign: 'center', marginTop: 12 }}>
             The demo is shared and filled with fictional sample data.
@@ -151,5 +155,20 @@ export default function LoginPage({ app, actions, initialMode = 'login', feature
         </div>
       </main>
     </div>
+  );
+}
+
+/** The demo button: waits for hydration, then shows that the demo is opening. @param {{ hydrated: boolean }} props */
+function DemoButton({ hydrated }) {
+  const { pending } = useFormStatus();
+  return (
+    <button
+      className="btn demo-btn"
+      style={{ width: '100%', padding: '12px 15px' }}
+      disabled={!hydrated || pending}
+      data-wait={!hydrated || undefined}
+    >
+      {pending ? 'Opening the demo…' : 'Explore the demo account →'}
+    </button>
   );
 }

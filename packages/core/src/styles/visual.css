@@ -286,6 +286,11 @@ h2 {
   cursor: not-allowed;
   box-shadow: none;
 }
+/* Waiting the moment for the page to hydrate (see hydrated.js): looks ready, just can't be pressed yet. */
+.btn:disabled[data-wait] {
+  opacity: 1;
+  cursor: progress;
+}
 :where(
   input[type='number'],
   input[type='text'],

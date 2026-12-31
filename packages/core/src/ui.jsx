@@ -1,110 +1,9 @@
 'use client';
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Chart as C } from './charts.js';
-import { AutoLabels } from './auto-labels.jsx';
 
+export { AppShell } from './shell.jsx';
 /** @typedef {import('react').ReactNode} Node */
-/**
- * The page frame: header with the app's menu, the demo notice, the content and the footer.
- * @param {{ app: import('./meta.js').AppInfo, user?: import('./auth.js').User | null,
- *   nav?: import('./meta.js').NavItem[], logout: () => Promise<void>, resetDemo?: () => Promise<void>,
- *   children?: Node }} props
- */
-export function AppShell({ app, user, nav = [], logout, resetDemo, children }) {
-  const path = usePathname();
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <a className="skip" href="#main">
-        Skip to content
-      </a>
-      <AutoLabels />
-      <header className="shell">
-        <div className="shell-in">
-          <Link href="/" className="shell-brand">
-            <span className="app-mark">{app.icon}</span>
-            <span>
-              {app.name}
-              <small>{app.tagline}</small>
-            </span>
-          </Link>
-          <button
-            className="shell-burger"
-            aria-label={open ? 'Close menu' : 'Open menu'}
-            aria-expanded={open}
-            aria-controls="shell-nav"
-            onClick={() => setOpen(!open)}
-          >
-            {open ? '✕' : '☰'}
-          </button>
-          <nav id="shell-nav" aria-label="Main" className={'shell-nav' + (open ? ' open' : '')}>
-            {[...nav, ...(user?.access ? [{ href: '/admin', label: 'Owner' }] : [])].map((n) => {
-              const on =
-                n.href === '/'
-                  ? path === '/' || (n.match || []).some((m) => path.startsWith(m))
-                  : path.startsWith(n.href);
-              return (
-                <Link
-                  key={n.href}
-                  href={n.href}
-                  className={on ? 'on' : ''}
-                  aria-current={on ? 'page' : undefined}
-                  onClick={() => setOpen(false)}
-                >
-                  {n.label}
-                </Link>
-              );
-            })}
-            {user && (
-              <form action={logout} className="shell-user">
-                <Link
-                  href="/account"
-                  title={`Your account (${user.email})`}
-                  className={path.startsWith('/account') ? 'on' : ''}
-                  aria-current={path.startsWith('/account') ? 'page' : undefined}
-                  onClick={() => setOpen(false)}
-                >
-                  {user.is_demo ? 'Demo account' : user.name}
-                </Link>
-                <button className="btn sm ghost">Sign out</button>
-              </form>
-            )}
-          </nav>
-        </div>
-      </header>
-      {user?.is_demo && (
-        <div className="demo-bar" role="note">
-          <div className="demo-in">
-            <span>
-              You're in the shared demo account. Anyone can see and change this data.{' '}
-              <Link href="/login?mode=signup">Create your own account</Link> to keep your work
-              private.
-            </span>
-            {resetDemo && (
-              <form action={resetDemo}>
-                <button className="btn sm">Reset demo data</button>
-              </form>
-            )}
-          </div>
-        </div>
-      )}
-      <main className="wrap app" id="main" tabIndex={-1}>
-        {children}
-      </main>
-      <footer className="foot">
-        <div className="foot-in">
-          <span>{app.name} · built by Tajé Thomas</span>
-          <span>
-            {app.disclaimer ||
-              'Sample records are fictional. Your own entries are saved to your account.'}
-          </span>
-        </div>
-      </footer>
-    </>
-  );
-}
 
 /**
  * The page title, an optional line under it, and buttons on the right.
@@ -458,4 +357,4 @@ export function Modal({ open, onClose, title, children, wide }) {
 
 // Kept here too, so screens keep importing them from '@pillar/core/ui'.
 export { useAutosave, SaveState } from './autosave.jsx';
-export { AutoLabels };
+export { AutoLabels } from './auto-labels.jsx';
