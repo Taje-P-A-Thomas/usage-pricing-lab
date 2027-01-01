@@ -114,7 +114,7 @@ export function AppShell({ app, user, nav = [], logout, resetDemo, children }) {
       </main>
       <footer className="foot">
         <div className="foot-in">
-          <span>{app.name} · built by Tajé Thomas</span>
+          <span>{app.name} · Designed and Developed by Tajé Pierre André Thomas</span>
           <span>
             {app.disclaimer ||
               'Sample records are fictional. Your own entries are saved to your account.'}

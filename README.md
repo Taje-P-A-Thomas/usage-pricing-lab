@@ -4,6 +4,8 @@
 
 Price a base-plus-usage SaaS product and see what it really earns: MRR, margin, net revenue retention, LTV and CAC payback.
 
+Designed and Developed by Tajé Pierre André Thomas.
+
 **Live demo:** https://taje-saas-unit-economics.vercel.app  
 **Portfolio pillar:** Ventures & Strategy  
 **More of my work:** [all projects](https://github.com/Taje-P-A-Thomas?tab=repositories)

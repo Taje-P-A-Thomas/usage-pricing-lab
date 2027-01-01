@@ -59,12 +59,14 @@ export function ogImage(APP) {
         style={{
           display: 'flex',
           justifyContent: 'space-between',
-          fontSize: 24,
+          gap: 24,
+          fontSize: 22,
+          whiteSpace: 'nowrap',
           color: 'rgba(255,255,255,.75)',
         }}
       >
         <div style={{ display: 'flex' }}>Live concept app · fictional sample data</div>
-        <div style={{ display: 'flex' }}>Built by Tajé Thomas</div>
+        <div style={{ display: 'flex' }}>Designed and Developed by Tajé Pierre André Thomas</div>
       </div>
     </div>,
     ogSize,

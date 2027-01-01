@@ -32,7 +32,7 @@ export function siteMeta(APP) {
     title: { default: APP.name, template: `%s · ${APP.name}` },
     description,
     applicationName: APP.name,
-    authors: [{ name: 'Tajé Thomas' }],
+    authors: [{ name: 'Tajé Pierre André Thomas' }],
     openGraph: {
       type: 'website',
       siteName: APP.name,
